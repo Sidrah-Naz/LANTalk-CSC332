@@ -95,6 +95,6 @@ Reserve config/local.json for local overrides. Resolve relative paths from
 the repository root with pathlib. Keep keys under secrets/ and distribute
 only public trust material. Certificate paths are placeholders.
 
-Only environment tests run at this stage. See the [work plan](docs/work-plan.md).
+See the [framing and protocol reference](docs/protocol.md) and [work plan](docs/work-plan.md).
 
 The proposed location for the final proposal is `docs/Project_Proposal.pdf`.

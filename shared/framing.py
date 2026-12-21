@@ -5,9 +5,15 @@ HEADER = struct.Struct("!I")
 MAX_BODY = 65_536
 
 
+class FrameLengthError(ValueError):
+    def __init__(self, size):
+        super().__init__("invalid frame length")
+        self.size = size
+
+
 def _check_size(size):
     if not 0 < size <= MAX_BODY:
-        raise ValueError("invalid frame length")
+        raise FrameLengthError(size)
 
 
 def _read_exact(sock, size):

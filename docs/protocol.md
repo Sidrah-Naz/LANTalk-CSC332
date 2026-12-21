@@ -1,7 +1,18 @@
 # LANTalk wire contract for review
 
-Only the byte framing helper is implemented. The following application rules
-are design guidance for the two authors to review and implement.
+The shared codec validates structure and direction. Application workflows,
+permissions, timers, network configuration and TLS belong to later stages.
+
+Use send_message and receive_message with sender="client" or sender="server"
+for the origin of each frame. Set the expected origin from the connection.
+For UDP, encode_message and decode_message take transport="udp" and the
+same sender argument (use server for R1 announcements). No UDP I/O is included.
+Use smaller datagrams within the actual transport limit.
+
+Both paths use the same schemas. Strict UTF-8 decoding precedes JSON parsing
+to prevent automatic UTF-16 detection. Duplicate keys are checked before
+dictionary conversion loses them. Floats and nonfinite numbers are forbidden.
+Count encoded bytes because characters can occupy multiple bytes.
 
 ## Transport and failure policy
 
@@ -14,7 +25,7 @@ as four unsigned big-endian bytes. The prefix excludes itself.
 send_frame takes encoded bytes. receive_frame returns exactly one body.
 Validate before sending and after decoding. Never log raw credentials.
 
-- Catch ValueError for invalid lengths. Reject before reading a body.
+- Catch ProtocolError at the message boundary and inspect its code. Reject before reading a body.
   Zero means 400, over limit means 413. Close without resynchronizing.
 - Catch EOFError on disconnect or truncation and OSError on timeout or I/O
   failure. Close that connection, release its state and never retry a partial
@@ -64,7 +75,10 @@ delivery acknowledgements. Allow one history query at a time.
 
 Typing true refreshes a three-second display timer. False clears immediately.
 Neither typing nor liveness probes enter history or offline queues. PING/PONG
-are proposed TCP diagnostics, independent of UDP presence. Use the initiating
+are TCP diagnostics independent of UDP presence. Call ping_reply only after
+authentication. It returns a single PONG for PING and None otherwise.
+Use a fresh nonce per probe, match outstanding nonces on the same connection
+and ignore unsolicited or expired replies. Use the initiating
 clock for round-trip time, not as a one-way event measurement.
 
 Example bodies (prefix omitted)
@@ -101,7 +115,9 @@ fields below. Sender waits for explicit acceptance before sending chunks.
 | FILE_END | none | Sender signals completion |
 | FILE_OK | none | Receiver confirms verified size and digest |
 
-Reject unsafe filenames and out-of-order chunks. Limit raw chunks to
+Names and server_address are limited to 128 UTF-8 bytes. The codec rejects
+path separators, colons, control bytes and dot paths in file names. The
+receiver must still enforce platform-specific safe storage. Reject unsafe filenames and out-of-order chunks. Limit raw chunks to
 24,576 bytes (32,768 Base64 characters). Check the entire serialized frame
 including metadata. On failure discard temporary data and report ERROR
 with optional transfer_id for transfer errors only.

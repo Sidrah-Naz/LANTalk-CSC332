@@ -34,7 +34,7 @@ LANTalk is a planned real-time chat and file-sharing system for devices on the s
 
 ## Selected extensions
 
-The selected extensions will be documented when the final project proposal is added.
+The proposal selects TLS with server identity verification, plus typing indicators and read receipts with measured display delay.
 
 ## Technology stack
 
@@ -58,15 +58,43 @@ The selected extensions will be documented when the final project proposal is ad
 | captures/ | Packet capture samples |
 | docs/ | Project proposal and supporting documentation |
 
-## Individual responsibilities
+## Development setup
 
-Sidrah Naz owns the repository and contributes to the project. Fatimah Adeel contributes to the project. The agreed development ownership and weekly milestones belong in the work division document.
+Use Python 3.12 with Tk and venv. On Linux install the matching python3-tk
+and python3-venv packages if missing. On Windows include Tcl/Tk in Python setup.
+From the repository root run the block for your system.
 
-## Project documents
+Linux
 
-- Work division — expected at `WORK_DIVISION.md`.
-- Final proposal — expected at `docs/Project_Proposal.pdf`.
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+```
 
-## Development status
+Windows PowerShell
 
-Proposal stage. This repository contains the project overview and directory structure. Application implementation is planned.
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+Then run on either system
+
+```sh
+python -m pip install -r requirements.txt
+python -m pip check
+python -m pytest -q
+```
+
+On headless Linux use `xvfb-run -a python -m pytest -q` with Xvfb and xauth.
+Without a display the window check skips. Socket checks use loopback and
+OS-assigned ports unless SMOKE_PORT specifies an available port.
+
+The [configuration example](config/example.json) uses development values.
+Reserve config/local.json for local overrides. Resolve relative paths from
+the repository root with pathlib. Keep keys under secrets/ and distribute
+only public trust material. Certificate paths are placeholders.
+
+Only environment tests run at this stage. See the [work plan](docs/work-plan.md).
+
+The proposed location for the final proposal is `docs/Project_Proposal.pdf`.

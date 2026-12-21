@@ -45,3 +45,22 @@ htmlcov/
 # OS metadata
 .DS_Store
 Thumbs.db
+
+.idea/
+.vscode/
+*.swp
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.sqlite*-*
+*.db-*
+.temporary-tests/
+.coverage.*
+htmlcov/
+config/local.json
+credentials.*
+tokens.*
+*.token
+secrets/

@@ -93,8 +93,56 @@ OS-assigned ports unless SMOKE_PORT specifies an available port.
 The [configuration example](config/example.json) uses development values.
 Reserve config/local.json for local overrides. Resolve relative paths from
 the repository root with pathlib. Keep keys under secrets/ and distribute
-only public trust material. Certificate paths are placeholders.
+only public trust material. The example paths match the development certificate generator.
 
 See the [framing and protocol reference](docs/protocol.md) and [work plan](docs/work-plan.md).
 
 The proposed location for the final proposal is `docs/Project_Proposal.pdf`.
+
+## TLS account server
+
+From the repository root in the activated environment, with OpenSSL 3 on PATH,
+run these commands for the first local trial.
+
+```sh
+python -m server.devcert secrets
+python -m server.main config/example.json
+```
+
+The generator requires a new directory to avoid replacing keys. It creates
+a 30-day localhost leaf and public test CA, then discards the signing key.
+Keep server.key private and restrict access to the server account. For renewal
+use a new directory under secrets and update all three paths in config/local.json.
+Restart with just the second command and the chosen configuration. Stop with
+Ctrl+C. Run the README test command separately. Integration tests start their
+own server processes on temporary ports and databases.
+
+Use shared.tls.load_config and connect_tls for Python clients. The TCP address
+selects the destination and optional bind_address overrides the server listener.
+The client checks the chain against ca_certificate and the certificate SAN
+against tls_server_name. TLS 1.2 or newer is required. For the routed demo issue
+a fresh server certificate with the assigned DNS name or IP in its matching SAN
+type. Set tls_server_name to that exact identity and server_address to the
+reachable endpoint. Provision only the public CA on clients over a trusted
+channel. Keep the trusted identity independent of UDP discovery.
+
+### Session rules
+
+- Register with a case-sensitive username of 3–32 ASCII letters, digits or
+  underscores and a nonblank password of 12–128 characters. Login separately.
+  Use temporary lab credentials. Never commit credentials or log request bodies.
+- PBKDF2-HMAC-SHA256 uses the [OWASP work factor](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2)
+  of 600,000 iterations to slow offline guesses. Each account stores its own
+  round count, random 16-byte salt and 32-byte digest. Verification uses a
+  constant-time comparison. Unknown users incur the same derivation cost.
+- Each TLS worker owns its SQLite connection. Uniqueness is enforced during
+  insertion. WAL permits readers during writes. Existing tables survive startup.
+  Conversation, membership, message and per-recipient delivery tables are reserved.
+- One active connection per username. A registry lock protects login and cleanup.
+  A separate send lock serializes frames. The random 256-bit session label
+  cannot authorize another connection. LOGOUT closes the stream. Disconnects
+  also remove the session. Authenticated PING returns PONG. Chat is pending.
+- The lab server caps connections at 64 and closes after five failed account
+  requests per connection. Handshake timeout is 10 seconds. Socket inactivity
+  limits are 60 seconds before login and 300 afterwards. These limits do not
+  prevent repeated reconnections. Keep the server on a private lab network.

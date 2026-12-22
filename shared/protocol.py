@@ -1,5 +1,6 @@
 """Wire validation only. Session permissions belong to the connection owner."""
 import base64
+from datetime import datetime
 import json
 import re
 
@@ -77,6 +78,8 @@ def _valid(field, value):
     if not isinstance(value, str) or not value:
         return False
     length = len(value.encode("utf-8"))
+    if field == "created_at":
+        return value.endswith("+00:00") and datetime.fromisoformat(value).isoformat() == value
     if field == "source":
         return value in ("live", "offline", "history")
     if field == "sha256":
@@ -99,7 +102,12 @@ def validate(message, *, sender, transport="tcp"):
         raise ProtocolError("Unsupported message type or direction")
     required = set(schema[kind].split())
     fields = message.keys() - {"type"}
-    if not required <= fields <= required | OPTIONAL.get(kind, set()):
+    optional = OPTIONAL.get(kind, set())
+    if sender == "server" and kind in ("MSG", "STORED"):
+        optional = {"created_at"}
+    if sender == "server" and kind == "DELIVERED":
+        optional = {"recipient"}
+    if not required <= fields <= required | optional:
         raise ProtocolError("Missing or unexpected fields")
     try:
         valid = all(_valid(key, message[key]) for key in fields)

@@ -121,3 +121,37 @@ receiver must still enforce platform-specific safe storage. Reject unsafe filena
 24,576 bytes (32,768 Base64 characters). Check the entire serialized frame
 including metadata. On failure discard temporary data and report ERROR
 with optional transfer_id for transfer errors only.
+
+## Chat integration
+
+Use client.network.Client(config) with a loaded TLS configuration. Call
+register if needed, then login before starting a single receive loop.
+After login each receive returns one event. Dispatch by type and source
+because live events can arrive during a history request. Use send for other
+validated TCP events. Discovery may supply an endpoint before connection.
+Keep the configured CA and TLS name. UDP never uses this stream.
+
+- private_id(peer) builds `p:first:second` from two distinct, case-sensitive
+  usernames sorted in ASCII order. The first valid send creates both
+  memberships atomically. Invalid recipients return 400.
+- join(group) creates or joins an open group with a case-sensitive name
+  of 1–32 ASCII letters, digits or underscores. GROUP_JOINED returns
+  `g:name`. Joining again is safe. Membership persists across logout.
+  Only members may post or request history (403 otherwise). A late joiner
+  sees only messages sent during membership. There are no invitation controls.
+- message(conversation, text) returns a random 128-bit hex ID. Use it to
+  correlate STORED and retry identical sends. Changed content under the
+  same ID returns 400. The authenticated connection determines the sender.
+  Blank text returns 400. The server reserves space for history metadata
+  before commit and rejects overflow with 413.
+- Server MSG and STORED add created_at (UTC ISO 8601 with +00:00).
+  On commit each recipient has an independent pending row. Call delivered(event)
+  once a live message has been accepted. The server derives recipient from
+  the session and adds it to DELIVERED for the author. Repeated receipts
+  are idempotent. These server-only additions are optional when decoding
+  earlier frames. Neither STORED nor DELIVERED implies READ.
+- history(conversation) requests up to 50 newest visible messages, returned
+  oldest first by (created_at, message_id). If HISTORY_END.more is true,
+  use the first returned ID as before_id for the next page. The cursor must
+  be visible in that conversation. Do not acknowledge history. Offline replay
+  and READ handling remain future work.

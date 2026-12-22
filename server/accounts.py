@@ -52,6 +52,8 @@ def initialize(path):
                 read_at TEXT,
                 PRIMARY KEY(message_id, recipient)
             );
+            CREATE INDEX IF NOT EXISTS history_order
+                ON messages(conversation_id, created_at, id);
             COMMIT;
         """)
 

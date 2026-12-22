@@ -182,3 +182,152 @@ def test_stalled_handshake(live):
     with socket.create_connection((live["server_address"], live["tcp_port"]), 3):
         with connect_tls(live) as sock:
             assert ask(sock, "PING", nonce="n")["code"] == 401
+
+
+@contextmanager
+def clients(cfg, *names, register=True):
+    from client.network import Client
+
+    with ExitStack() as stack:
+        users = []
+        for name in names:
+            client = stack.enter_context(closing(Client(cfg)))
+            if register:
+                assert client.register(name, PASSWORD)["type"] == "REGISTER_OK"
+            assert client.login(name, PASSWORD)["type"] == "LOGIN_OK"
+            users.append(client)
+        yield users
+
+
+def page(client, cid, before=None):
+    client.history(cid, before)
+    events = []
+    while True:
+        item = client.receive()
+        assert item["conversation_id"] == cid
+        if item["type"] == "HISTORY_END":
+            return events, item["more"]
+        assert item["type"] == "MSG" and item["source"] == "history"
+        events.append(item)
+
+
+def test_private_chat(live):
+    with clients(live, "amy", "bob", "eve") as (a, b, e):
+        cid = a.private_id("bob")
+        text = "سلام 🌍"
+        mid = a.message(cid, text)
+        ack = a.receive()
+        assert ack["type"] == "STORED" and ack["message_id"] == mid
+        with closing(sqlite3.connect(live["database"])) as db:
+            query = "SELECT delivered_at,read_at FROM deliveries WHERE message_id=?"
+            assert db.execute(query, (mid,)).fetchone() == (None, None)
+            event = b.receive()
+            assert event == dict(type="MSG", conversation_id=cid, message_id=mid,
+                                 text=text, sender="amy", source="live", created_at=ack["created_at"])
+            e.history(cid)
+            assert e.receive()["code"] == 403
+            e.delivered(event)
+            assert e.receive()["code"] == 403
+            b.delivered(event)
+            assert a.receive() == dict(type="DELIVERED", recipient="bob",
+                                       conversation_id=cid, message_id=mid)
+            delivered, read = db.execute(query, (mid,)).fetchone()
+            assert delivered and read is None
+        a.message(cid, text, mid)
+        assert a.receive() == ack
+        a.message(cid, "changed", mid)
+        assert a.receive()["code"] == 400
+        items, more = page(b, cid)
+        assert not more and items == [dict(event, source="history")]
+        with pytest.raises(ValueError):
+            b.delivered(items[0])
+        a.message(a.private_id("unknown"), "hello")
+        assert a.receive()["code"] == 400
+        e.message(cid, "forged")
+        assert e.receive()["type"] == "ERROR"
+
+
+def test_group_permissions(live):
+    with clients(live, "ann", "ben", "cam", "dan") as (a, b, c, d):
+        cid = "g:lab"
+        for client in (a, b, c):
+            client.join("lab")
+            assert client.receive()["conversation_id"] == cid
+        mid = a.message(cid, "group only")
+        assert a.receive()["message_id"] == mid
+        for peer in (b, c):
+            event = peer.receive()
+            assert event["sender"] == "ann" and event["message_id"] == mid
+            peer.delivered(event)
+            assert a.receive()["recipient"] == peer.username
+        d.history(cid)
+        assert d.receive()["code"] == 403
+        d.message(cid, "blocked")
+        assert d.receive()["code"] == 403
+        d.join("../")
+        assert d.receive()["code"] == 400
+        d.join("lab")
+        assert d.receive()["type"] == "GROUP_JOINED"
+        assert page(d, cid) == ([], False)
+        d.history(cid, mid)
+        assert d.receive()["code"] == 400
+        private = a.private_id("ben")
+        a.message(private, "private only")
+        assert a.receive()["type"] == "STORED"
+        assert b.receive()["conversation_id"] == private
+        assert [m["text"] for m in page(c, cid)[0]] == ["group only"]
+        b.history(private, mid)
+        assert b.receive()["code"] == 400
+
+
+def test_concurrent_exchange(live):
+    with clients(live, "red", "blue", "green") as peers:
+        for client in peers:
+            client.join("colors")
+            assert client.receive()["type"] == "GROUP_JOINED"
+
+        def exchange(client):
+            sent = {client.message("g:colors", str(i)) for i in range(5)}
+            events = [client.receive() for _ in range(15)]
+            assert {m["message_id"] for m in events if m["type"] == "STORED"} == sent
+            incoming = [m for m in events if m["type"] == "MSG"]
+            assert all(m["sender"] != client.username for m in incoming)
+            return {m["message_id"] for m in incoming} | sent
+
+        with ThreadPoolExecutor(3) as pool:
+            results = list(pool.map(exchange, peers))
+        assert len(results[0]) == 15 and results[0] == results[1] == results[2]
+
+
+def test_history_restart_and_paging(config):
+    names = ("first", "second")
+    with running(config) as cfg, clients(cfg, *names) as (a, b):
+        cid = a.private_id("second")
+        sent = [a.message(cid, str(i)) for i in range(51)]
+        assert [a.receive()["message_id"] for _ in sent] == sent
+        assert [b.receive()["message_id"] for _ in sent] == sent
+    with running(config) as cfg, clients(cfg, *names, register=False) as (a, b):
+        newest, more = page(b, cid)
+        assert more and [m["message_id"] for m in newest] == sent[1:]
+        older, more = page(a, cid, newest[0]["message_id"])
+        assert not more and [m["message_id"] for m in older] == sent[:1]
+
+
+def test_spoof_and_relay_budget(live):
+    from shared.protocol import encode_message
+
+    with clients(live, "real", "target", "spoof") as (a, b, c):
+        cid = a.private_id("target")
+        forged = dict(type="MSG", conversation_id=cid, sender="real",
+                      message_id="fake", text="impersonation")
+        body = json.dumps(forged).encode()
+        c.sock.sendall(HEADER.pack(len(body)) + body)
+        assert c.receive()["code"] == 400
+        msg = dict(type="MSG", conversation_id=cid, message_id="big", text="x")
+        msg["text"] += "x" * (MAX_BODY - len(encode_message(msg, sender="client")))
+        a.message(cid, msg["text"], "big")
+        assert a.receive()["code"] == 413
+        a.message(cid, "accepted")
+        assert a.receive()["type"] == "STORED"
+        assert b.receive()["text"] == "accepted"
+        assert [item["text"] for item in page(b, cid)[0]] == ["accepted"]

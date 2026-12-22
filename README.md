@@ -141,7 +141,7 @@ channel. Keep the trusted identity independent of UDP discovery.
 - One active connection per username. A registry lock protects login and cleanup.
   A separate send lock serializes frames. The random 256-bit session label
   cannot authorize another connection. LOGOUT closes the stream. Disconnects
-  also remove the session. Authenticated PING returns PONG. Chat is pending.
+  also remove the session. Authenticated PING returns PONG. See docs/protocol.md for chat and history.
 - The lab server caps connections at 64 and closes after five failed account
   requests per connection. Handshake timeout is 10 seconds. Socket inactivity
   limits are 60 seconds before login and 300 afterwards. These limits do not

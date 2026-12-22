@@ -11,7 +11,7 @@ import threading
 
 from shared.protocol import ProtocolError, ping_reply, receive_message, send_message
 from shared.tls import load_config, server_context
-from . import accounts
+from . import accounts, chat
 
 
 class Server(socketserver.ThreadingTCPServer):
@@ -105,6 +105,11 @@ class Handler(socketserver.BaseRequestHandler):
                     return
                 if kind == "PING":
                     self.send(ping_reply(msg))
+                elif kind in ("MSG", "GROUP_JOIN", "HISTORY", "DELIVERED"):
+                    try:
+                        self.chat_request(db, msg)
+                    except ProtocolError as exc:
+                        self.error(exc.code, str(exc))
                 elif kind != "PONG":
                     self.error(403, "Operation unavailable")
                 continue
@@ -119,6 +124,34 @@ class Handler(socketserver.BaseRequestHandler):
             if failures >= 5:
                 return
 
+    def route(self, user, event):
+        with self.server.lock:
+            peer = self.server.sessions.get(user)
+        if peer:
+            try:
+                peer.send(event)
+            except OSError:
+                logging.info("Peer disconnected during routing")
+
+    def chat_request(self, db, msg):
+        kind = msg["type"]
+        if kind == "GROUP_JOIN":
+            self.send(chat.join(db, self.username, msg["group_id"]))
+        elif kind == "HISTORY":
+            for item in chat.history(db, self.username, msg):
+                self.send(item)
+        elif kind == "DELIVERED":
+            author = chat.delivered(db, self.username, msg)
+            if author:
+                self.route(author, dict(msg, recipient=self.username))
+        else:
+            ack, event, peers = chat.store(db, self.username, msg)
+            try:
+                self.send(ack)
+            finally:
+                for peer in peers:
+                    self.route(peer, event)
+
     def account_request(self, db, kind, user, password):
         if not accounts.valid_credentials(user, password):
             self.error(400, "Invalid account format")
@@ -128,16 +161,19 @@ class Handler(socketserver.BaseRequestHandler):
                 return True
             self.error(403, "Username unavailable")
         elif accounts.authenticate(db, user, password):
-            with self.server.lock:
-                if user not in self.server.sessions:
-                    self.username = user
-                    self.session_id = secrets.token_urlsafe(32)
-                    self.server.sessions[user] = self
-                    logging.info("Login accepted, active=%d", len(self.server.sessions))
-            if self.username:
-                self.request.settimeout(300)
-                self.send(dict(type="LOGIN_OK", session_id=self.session_id))
-                return True
+            # A concurrent peer must never send before LOGIN_OK.
+            with self.send_lock:
+                with self.server.lock:
+                    if user not in self.server.sessions:
+                        self.username = user
+                        self.session_id = secrets.token_urlsafe(32)
+                        self.server.sessions[user] = self
+                        logging.info("Login accepted, active=%d", len(self.server.sessions))
+                if self.username:
+                    self.request.settimeout(300)
+                    send_message(self.request, dict(type="LOGIN_OK", session_id=self.session_id),
+                                     sender="server")
+                    return True
             self.error(403, "Already signed in")
         else:
             self.error(401, "Invalid credentials")

@@ -172,6 +172,8 @@ class Desktop:
         scroll.pack(side="right", fill="y")
         self.canvas.config(yscrollcommand=scroll.set)
         self.canvas.pack(fill="both", expand=True)
+        self.visible_ids = []
+        self.receipts = {}
         self.feed = tk.Frame(self.canvas, bg=ICE)
         window = self.canvas.create_window(0, 0, anchor="nw", window=self.feed)
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfig(window, width=e.width))
@@ -268,13 +270,27 @@ class Desktop:
     def render(self, earlier=False):
         cid = self.current
         self.dirty = False
-        for widget in self.feed.winfo_children():
-            widget.destroy()
         self.older.config(state="normal" if self.more.get(cid) and not self.loading else "disabled")
         messages = sorted(self.rows[cid].values(), key=lambda m: (m["created_at"], m["message_id"]))
+        ids = [event["message_id"] for event in messages]
+        # Rebuild on conversation change, prepend or out-of-order insertion.
+        if (not self.visible_ids or self.visible_cid != cid
+                or ids[:len(self.visible_ids)] != self.visible_ids):
+            for widget in self.feed.winfo_children():
+                widget.destroy()
+            self.receipts.clear()
+            self.visible_ids = []
+        self.visible_cid = cid
+        for mid, (widget, prefix, previous) in self.receipts.items():
+            status = self.rows[cid][mid].get("status", "History")
+            if previous != status:
+                widget.config(text=prefix + status)
+                self.receipts[mid] = widget, prefix, status
         if not messages:
             label(self.feed, "No messages yet", 11, MUTED).pack(pady=40)
-        for event in messages:
+        if ids and ids == self.visible_ids:
+            return  # Receipt-only updates preserve the current scroll position.
+        for event in messages[len(self.visible_ids):]:
             mine = event["sender"] == self.user
             card = tk.Frame(self.feed, bg=BLUE if mine else WHITE, padx=13, pady=8)
             card.pack(anchor="e" if mine else "w", padx=18, pady=6)
@@ -282,16 +298,22 @@ class Desktop:
             meta = "You" if mine else event["sender"]
             meta += "  ·  " + stamp
             if mine:
-                meta += "  ·  " + event.get("status", "History")
+                prefix = meta + "  ·  "
+                status = event.get("status", "History")
+                meta = prefix + status
             elif event["source"] == "offline":
                 meta += "  ·  Offline replay"
-            label(card, meta, 9, "#d6eaff" if mine else BLUE, "bold").pack(anchor="w")
+            header = label(card, meta, 9, "#d6eaff" if mine else BLUE, "bold")
+            header.pack(anchor="w")
+            if mine:
+                self.receipts[event["message_id"]] = header, prefix, status
             label(card, event["text"], 11, WHITE if mine else NAVY,
                   wraplength=350, justify="left").pack(anchor="w", pady=(3, 0))
             if (not mine and cid.startswith("p:") and event["message_id"] not in self.opened
                     and event["source"] != "history"):
                 self.opened.add(event["message_id"])
                 self.session.submit("read", event)
+        self.visible_ids = ids
         self.root.after_idle(self.scroll, self.canvas, earlier)
 
     def scroll(self, canvas, earlier):

@@ -22,6 +22,8 @@ class Server(socketserver.ThreadingTCPServer):
         self.database = cfg["database"]
         accounts.initialize(self.database)
         self.lock = threading.Lock()
+        # Queue chat writers before SQLite busy retries. Never hold during socket I/O.
+        self.chat_writer = threading.Lock()
         self.sessions = {}
         self.connections = set()
         super().__init__((cfg.get("bind_address", cfg["server_address"]), cfg["tcp_port"]), Handler)
@@ -168,7 +170,8 @@ class Handler(socketserver.BaseRequestHandler):
             mid = msg["message_id"]
             with self.send_lock:
                 offered = mid in self.offered
-            author = chat.receipt(db, self.username, msg, offered)
+            with self.server.chat_writer:
+                author = chat.receipt(db, self.username, msg, offered)
             if kind == "DELIVERED":
                 with self.send_lock:
                     self.offered.discard(mid)
@@ -179,7 +182,8 @@ class Handler(socketserver.BaseRequestHandler):
                 self.inflight.remove(msg["message_id"])
                 self.replay(db)
         else:
-            ack, event, peers, sequence = chat.store(db, self.username, msg)
+            with self.server.chat_writer:
+                ack, event, peers, sequence = chat.store(db, self.username, msg)
             try:
                 self.send(ack)
             finally:

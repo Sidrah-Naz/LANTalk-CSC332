@@ -14,7 +14,7 @@ def test_adjacent_frames():
         assert receive_frame(right) == b"[]"
 
 
-@pytest.mark.parametrize("body", [b"", b"x" * 65537])
+@pytest.mark.parametrize("body", [b"", b"x" * 65537], ids=["empty", "oversized"])
 def test_reject_invalid_send(body):
     with socket.socket() as sock, pytest.raises(ValueError):
         send_frame(sock, body)

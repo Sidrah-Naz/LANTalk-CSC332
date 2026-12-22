@@ -88,7 +88,11 @@ def phase(clients, events, duration):
         due = start + tick * SECOND // RATE
         time.sleep(max(0, (due - CLOCK()) / SECOND))
         for i, client in enumerate(clients):
-            cid = client.private_id(clients[(i + 1) % n].username)
+            peer = (i + 1) % n
+            recipient = clients[peer].username
+            if not recipient:
+                raise RuntimeError(f"Client {peer} disconnected before tick {tick}")
+            cid = client.private_id(recipient)
             mid = secrets.token_hex(16)
             row = rows[mid] = dict(sender=i, tick=tick, message_id=mid, due_ns=due-start)
             before = CLOCK()

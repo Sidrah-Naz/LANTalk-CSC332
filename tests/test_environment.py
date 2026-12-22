@@ -84,3 +84,13 @@ def test_window():
         assert root.winfo_viewable()
     finally:
         root.destroy()
+
+
+def test_load_aborts_on_disconnected_recipient():
+    from types import SimpleNamespace
+    import pytest
+    from experiments.load import phase
+
+    clients = [SimpleNamespace(username="sender"), SimpleNamespace(username=None)]
+    with pytest.raises(RuntimeError, match="Client 1 disconnected before tick 0"):
+        phase(clients, None, 1)

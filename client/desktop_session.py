@@ -33,6 +33,7 @@ class Session:
             self._credentials.clear()
             if result["type"] == "LOGIN_OK":
                 result["tls"] = client.sock.version()
+                result["peer"] = client.sock.getpeername()[:2]
             self.events.put(result)
             if result["type"] != "LOGIN_OK":
                 return

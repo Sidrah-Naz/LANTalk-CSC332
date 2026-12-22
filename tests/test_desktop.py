@@ -24,7 +24,8 @@ def test_desktop(config):
         errors = []
         root.report_callback_exception = lambda *args: errors.append(args)
         for index, app in enumerate((a, b)):
-            app.root.geometry(f"840x700+{index * 860 + 10}+10")
+            width = max(740, min(840, root.winfo_screenwidth() // 2 - 20))
+            app.root.geometry(f"{width}x700+{index * (width + 16)}+0")
         password = secrets.token_urlsafe(20)
 
         def wait(check):
@@ -41,7 +42,12 @@ def test_desktop(config):
             directory = os.getenv("LANTALK_CAPTURE")
             if directory:
                 root.update()
-                subprocess.run(["import", "-window", "root", str(Path(directory) / name)], check=True)
+                if sys.platform == "win32":
+                    from PIL import ImageGrab
+                    app = b if name == "replay.png" else a
+                    ImageGrab.grab(window=int(app.root.wm_frame(), 16)).save(Path(directory) / name)
+                else:
+                    subprocess.run(["import", "-window", "root", str(Path(directory) / name)], check=True)
 
         def login(app, name, register=False):
             if register:
@@ -75,18 +81,32 @@ def test_desktop(config):
             return mid
 
         try:
+            capture("signin.png")
+            a.auth(True)
+            capture("register.png")
             login(a, "Mira", True)
             login(b, "Zain", True)
+            a.details.invoke()
+            wait(lambda: a.diagnostics.winfo_ismapped() and "ms" in a.rtt["text"])
+            assert "Local loopback" in a.endpoint["text"]
+            assert str(cfg["tcp_port"]) in a.endpoint["text"]
+            assert a.session.client.sock.version() in a.endpoint["text"]
             start(a, "Zain")
             start(b, "Mira")
             private = a.current
             first = exchange(a, b, "Ready to test the lab connection?")
+            first_card = a.receipts[first][0].master
             exchange(b, a, "Yes, I can see your messages.")
+            assert a.receipts[first][0].master is first_card
+            assert first_card.header["text"].endswith("Read")
+            assert a.list_ids[a.lists["p:"]] == [private]
             exchange(a, b, "Let's switch to the Networks group.")
             b.compose.insert(0, "On my way")
             b.typing()
             wait(lambda: a.subtitle["text"] == "Typing…")
             capture("private.png")
+            a.details.invoke()
+            assert not a.diagnostics.winfo_manager()
             b.compose.delete(0, "end")
             b.typing()
             wait(lambda: a.subtitle["text"] != "Typing…")
@@ -94,6 +114,7 @@ def test_desktop(config):
             start(b, "Networks", True)
             exchange(a, b, "Can you see this group message?", "Delivered")
             exchange(b, a, "Yes, both clients are connected.", "Delivered")
+            assert a.list_ids[a.lists["g:"]] == [a.current]
             capture("group.png")
             b.auth()
             wait(lambda: not b.user)
@@ -104,6 +125,7 @@ def test_desktop(config):
             offline = next(iter(a.pending))
             wait(lambda: not a.pending)
             assert a.rows[private][offline]["status"] == "Stored"
+            pending_card = a.receipts[offline][0].master
             login(b, "Zain")
             wait(lambda: offline in b.rows.get(private, {}))
             assert b.rows[private][offline]["source"] == "offline"
@@ -111,7 +133,14 @@ def test_desktop(config):
             b.select(private)
             wait(lambda: not b.loading and a.rows[private][offline]["status"] == "Read")
             assert first in b.rows[private] and len(b.rows[private]) == 4
+            assert a.receipts[offline][0].master is pending_card
+            assert pending_card.header["text"].endswith("Read")
             capture("replay.png")
+            old_wrap = a.wrap
+            a.root.geometry("960x680+0+0")
+            wait(lambda: a.wrap != old_wrap)
+            assert a.receipts[offline][0].master is pending_card
+            assert pending_card.body["text"] == a.rows[private][offline]["text"]
             a.auth()
             b.auth()
             assert not a.user and not b.user
@@ -140,6 +169,7 @@ def test_desktop_rejects_bad_identity_and_login(config):
                     assert time.monotonic() < deadline
                     time.sleep(.01)
                 assert expected in app.notice["text"]
+                assert app.name.get() == "NoSuchAccount"
                 assert not app.user
                 app.config.update(cfg)
         finally:

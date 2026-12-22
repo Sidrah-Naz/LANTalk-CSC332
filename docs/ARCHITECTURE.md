@@ -34,4 +34,10 @@ The server terminates TLS and can read messages. SQLite stores chat text in plai
 
 ## Review boundary
 
-The Windows change kept TLS verification, frame formats, database schema, transaction scope and acknowledgement order. Paging, concurrent sends, replay, receipt validation and desktop tests cover the main paths. No dedicated assertion covers every scroll position or writer fairness. The client inbox and sidebar are temporary. See [measurement limitations](../experiments/README.md#windows-loopback).
+The Stage 7B change kept TLS verification, frame formats, database schema, transaction scope and acknowledgement order. Paging, concurrent sends, replay, receipt validation and desktop tests cover the main paths. No dedicated assertion covers every scroll position or writer fairness. The client inbox and sidebar are temporary. See [measurement limitations](../experiments/README.md#windows-loopback).
+
+## Desktop presentation and diagnostics
+
+Desktop.sidebar groups session conversations by canonical prefix and maps each list index back to a conversation ID. Only a changed selection, unread set or conversation list repopulates the lists. Each Bubble draws its own background around native text labels. Appends retain existing cards. Receipt changes reflow just the affected card. Resizing rewraps labels without replacing the widgets. A peer append preserves a scrolled-back view. Sending locally follows the newest message.
+
+Session.run adds the peer from getpeername and the negotiated TLS version to the local LOGIN_OK event after verification. These fields never enter a wire frame. The Connection panel displays the configured certificate identity. It labels only IP loopback as local, leaving other routes unverified. Client.ping starts a monotonic measurement before sending. Only a matching PONG updates last_rtt_ms. The first probe follows login and the next is scheduled every 60 seconds. This includes application scheduling and TCP/TLS handling. It is independent of UDP presence.

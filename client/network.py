@@ -14,6 +14,7 @@ class Client:
         self.indicators = {}
         self.state_lock = threading.Lock()
         self.probe = None
+        self.last_rtt_ms = None
         self.sock = connect_tls(config)
         self.lock = threading.Lock()
         self.username = self.session_id = None
@@ -45,6 +46,7 @@ class Client:
         elif kind == "PONG":
             with self.state_lock:
                 if self.probe and self.probe[0] == event["nonce"]:
+                    self.last_rtt_ms = (time.monotonic() - self.probe_started) * 1000
                     self.probe[1].cancel()
                     self.probe = None
         return event
@@ -59,6 +61,7 @@ class Client:
         with self.state_lock:
             if self.probe:
                 raise RuntimeError("Probe already outstanding")
+            self.probe_started = time.monotonic()
             self.probe = nonce, timer
             timer.start()
         self.send("PING", nonce=nonce)

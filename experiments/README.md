@@ -141,3 +141,14 @@ Retain the outlier. At 10 clients after, run 2 averaged 1864.79 ms to receive ve
 ## Evidence and exceptions
 
 Baseline 20-client run 3 and its first retry aborted with a cleared client username during private_id sorting. The second retry completed. No rows for aborted trials were emitted. The separate post-change diagnostic also hit this failure. Do not infer disconnect-free operation. Windows temporary database cleanup failed twice after changes (WinError 32). The last five load trials and post-change feedback used the same installed Python 3.14.3 executable directly for server children instead of the venv launcher. The experiment inputs and timed code were unchanged. This launcher difference and uncontrolled background load limit strict comparisons.
+
+## Stage 8A desktop feedback
+
+[Raw Windows loopback observations](desktop-feedback.csv) come from three runs of the existing feedback harness against the redesigned GUI under Python 3.14.3. Use the feedback command above with --environment local and a new directory. No load experiment was repeated. The two 840-pixel harness windows can exceed the desktop width. These are Tk event timings.
+
+| Event | Count | Mean ms | Pooled p95 ms | First ten mean per run, pooled ms | Last ten mean per run, pooled ms |
+|---|---:|---:|---:|---:|---:|
+| Typing | 300 | 31.02 | 32.57 | 30.94 | 31.05 |
+| Read | 300 | 65.32 | 95.87 | 41.60 | 72.64 |
+
+Read feedback took longer than the Stage 7B optimized mean of 32.60 ms. Tests check stable card identity during append, receipt change and resizing. The difference between builds does not isolate widget cost from scheduling or other host workload. The original 1,521 ms baseline is retained above.

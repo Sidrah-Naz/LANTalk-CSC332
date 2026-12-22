@@ -168,19 +168,14 @@ Future discovery can populate the address fields. The sidebar extensions
 frame is reserved for contacts and presence. File controls can use the same
 command queue and send lock. These integrations are pending.
 
-### Cloud evidence
+### Windows desktop preview
 
-The [private chat](docs/evidence/private.png), [group chat](docs/evidence/group.png)
-and [offline replay](docs/evidence/replay.png) screenshots show two Tk windows
-using temporary accounts and a separate TLS server on one cloud host.
-They document functional checks only. Windows loopback results are documented separately. Routed checks remain.
+![Private conversation with measured connection details](docs/evidence/private.png)
 
-On Linux with Xvfb, xauth and ImageMagick's import utility, use a fresh output
-directory and an isolated display for captures. Never capture a shared screen
-with private information. The regular suite does not write screenshots.
+[Sign in](docs/evidence/signin.png) · [Registration](docs/evidence/register.png) · [Group conversation](docs/evidence/group.png) · [Offline replay](docs/evidence/replay.png)
 
-```sh
-out=$(mktemp -d)
-LANTALK_CAPTURE="$out" xvfb-run -a -s "-screen 0 1720x720x24" python -m pytest -q tests/test_desktop.py
-echo "$out"
-```
+These are individual Tk windows from a Windows loopback test with two clients and a separate TLS server. The temporary test port changes on each run. Use your configuration when connecting. Click **Connection** to see the TCP peer, negotiated TLS version, verified server name and last measured application PING round trip. A network peer requires independent routing evidence.
+
+Private and group lists are separate. A dot marks unread conversations. Each conversation keeps its own draft for this session. Scroll over the feed and use **Load earlier** for older pages. Messages wrap as the window changes size. After a failed sign-in, check the inline error, correct the endpoint or trust configuration and re-enter the password.
+
+Optional evidence capture uses a fresh directory named by LANTALK_CAPTURE. On Windows, run tests/test_desktop.py with Pillow 11.2.1 or newer for individual window capture. On Linux use ImageMagick import on a dedicated Xvfb display only. Leave the variable unset during ordinary tests. No application dependency was added.

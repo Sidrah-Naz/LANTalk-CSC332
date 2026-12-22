@@ -26,9 +26,9 @@ Scope covers the submitted Appendices A+B and the Fall 2026 handout, sections 3â
 
 ## Evidence inventory
 
-- Repository paths: tests/ contains the named tests. docs/evidence/{private,group,replay}.png are cloud Tk screenshots. experiments/cloud/ contains config.json, load.csv, feedback.csv, summary.csv and results.png.
+- Repository paths: tests/ contains the named tests. docs/evidence/{signin,register,private,group,replay}.png are Stage 8A Windows loopback Tk captures. Earlier cloud screenshots remain in the history at 82868d5. experiments/cloud/ contains config.json, load.csv, feedback.csv, summary.csv and results.png.
 - Sidrahâ€™s Windows workspace, outside Git: outputs/baseline/ and outputs/after/ contain the same five filenames. outputs/profile.csv and profile-after.csv are diagnostic samples. outputs/regression.txt records 101 passes. outputs/MiraLab.png, ZainLab.png, MiraTrace.png and ZainTrace.png are original window captures. outputs/loopback.pcapng includes a group send. outputs/replay.pcapng covers corrected private replay. Decode TCP 5050 as TLS on Npcap loopback. Neither proves routing. Obtain originals from Sidrah for review.
-- Stage 8 Windows recheck on ca1959a: 101 passed in 140.99 s, zero skips (work/stage8.log). A new targeted load-disconnect test passed separately. No experiment was rerun.
+- Stage 8 Windows recheck on ca1959a: 101 passed in 140.99 s, zero skips (work/stage8.log). A new targeted load-disconnect test passed separately. No experiment was rerun during Stage 8.
 
 ## Joint checklist
 
@@ -39,4 +39,8 @@ Scope covers the submitted Appendices A+B and the Fall 2026 handout, sections 3â
 
 ## AI assistance record
 
-Sidrah used OpenAI coding assistance for environment setup, implementation support, debugging, tests, experiment scripts, profiling and documentation. Checks include real TLS sessions, automated regressions, raw CSV validation and packet inspection. This record does not establish independent authorship or instructor approval. Section 11 limits assistance to explanations, debugging and small snippets. Confirm any broader use with the instructor, document each use and human verification in the final report, and record Fatimahâ€™s own declaration separately.
+Sidrah used OpenAI coding assistance for environment setup, implementation support, debugging, tests, experiment scripts, profiling, Tk interface refinement and documentation. Checks include real TLS sessions, automated regressions, raw CSV validation and packet inspection. This record does not establish independent authorship or instructor approval. Section 11 limits assistance to explanations, debugging and small snippets. Confirm any broader use with the instructor, document each use and human verification in the final report, and record Fatimahâ€™s own declaration separately.
+
+## Stage 8A check
+
+The Windows suite ran 102 tests. 101 passed and the Tk environment check failed to read ttk/scale.tcl. The file was present and that test passed in isolation. No skips. Both desktop tests passed in the full run. Check [feedback measurements](../experiments/README.md#stage-8a-desktop-feedback) separately from load results. The diagnostics show the connected peer and matched PING timing. No routing claim is inferred.

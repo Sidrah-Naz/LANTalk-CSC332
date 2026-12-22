@@ -1,6 +1,7 @@
 """Run from the checkout with python -m client.gui config/example.json."""
 import argparse
 from datetime import datetime
+import ipaddress
 import queue
 import re
 import secrets
@@ -12,8 +13,9 @@ from tkinter import ttk
 from client.desktop_session import Session
 from shared.tls import load_config
 
-BLUE, NAVY, WHITE = "#1555ce", "#102954", "#ffffff"
-PALE, ICE, MUTED = "#edf4ff", "#f7faff", "#486184"
+BLUE, NAVY, WHITE = "#1959d2", "#102342", "#ffffff"
+PALE, ICE, MUTED = "#e7efff", "#f3f6fb", "#536680"
+LINE, RED = "#d4dfed", "#ad3427"
 FONT = "Segoe UI" if sys.platform == "win32" else "DejaVu Sans"
 
 
@@ -26,16 +28,44 @@ def button(parent, text, action, bg=BLUE, fg=WHITE):
     return tk.Button(parent, text=text, command=action, bg=bg, fg=fg,
                      activebackground="#cfe2ff", activeforeground=NAVY,
                      font=(FONT, 10, "bold"), cursor="hand2", relief="flat",
-                     bd=0, highlightthickness=0, padx=12, pady=8)
+                     bd=0, highlightthickness=0, padx=10, pady=7)
 
 
 def entry(parent, value="", **kw):
     field = tk.Entry(parent, font=(FONT, 11), fg=NAVY, relief="flat", bg=WHITE,
-                     highlightthickness=1, highlightbackground="#cedbf0",
+                     highlightthickness=1, highlightbackground=LINE,
                      highlightcolor=BLUE, **kw)
     field.insert(0, value)
-    field.pack(fill="x", ipady=7, pady=4)
+    field.pack(fill="x", ipady=6, pady=4)
     return field
+
+
+class Bubble(tk.Canvas):
+    """Keep native text labels inside a content-sized rounded background."""
+
+    def __init__(self, parent, mine, meta, text, width):
+        super().__init__(parent, bg=ICE, highlightthickness=0, width=1, height=1)
+        self.fill = BLUE if mine else WHITE
+        self.header = label(self, meta, 9, "#e0ebff" if mine else BLUE, "bold")
+        self.body = label(self, text, 11, WHITE if mine else NAVY, justify="left")
+        for widget in (self.header, self.body):
+            widget.config(bg=self.fill, anchor="w", padx=0, pady=0)
+            self.create_window(14, 9, anchor="nw", window=widget, tags="body" if widget is self.body else "header")
+        self.reflow(width)
+
+    def reflow(self, width):
+        self.body.config(wraplength=width)
+        self.header.config(wraplength=width, justify="left")
+        top = self.header.winfo_reqheight() + 13
+        w = max(self.header.winfo_reqwidth(), self.body.winfo_reqwidth()) + 28
+        h = top + self.body.winfo_reqheight() + 10
+        self.config(width=w, height=h)
+        self.coords("body", 14, top)
+        self.delete("surface")
+        self.create_polygon(0, 12, 0, 0, 12, 0, w-12, 0, w, 0, w, 12,
+                            w, h-12, w, h, w-12, h, 12, h, 0, h, 0, h-12,
+                            smooth=True, fill=self.fill, tags="surface")
+        self.tag_lower("surface")
 
 
 class Desktop:
@@ -53,14 +83,14 @@ class Desktop:
         for child in self.root.winfo_children():
             child.destroy()
         self.root.configure(bg=ICE)
-        bar = tk.Frame(self.root, bg=BLUE, padx=20, pady=11)
+        bar = tk.Frame(self.root, bg=NAVY, padx=17, pady=10)
         bar.pack(fill="x")
-        logo = tk.Canvas(bar, width=34, height=32, bg=BLUE, highlightthickness=0)
-        logo.pack(side="left", padx=(0, 8))
-        logo.create_polygon(2, 4, 31, 4, 31, 24, 13, 24, 5, 30, 5, 24, 2, 24, fill=WHITE)
-        for x in (9, 16, 23):
-            logo.create_oval(x-2, 12, x+2, 16, fill=BLUE, outline="")
-        label(bar, "LANTalk", 17, WHITE, "bold").pack(side="left")
+        logo = tk.Canvas(bar, width=32, height=31, bg=NAVY, highlightthickness=0)
+        logo.pack(side="left", padx=(0, 9))
+        logo.create_polygon(2, 2, 31, 2, 31, 24, 13, 24, 5, 30, 5, 24, 2, 24, fill="#4385ff")
+        for x in (10, 17, 24):
+            logo.create_oval(x-2, 11, x+2, 15, fill=WHITE, outline="")
+        label(bar, "LANTalk", 16, WHITE, "bold").pack(side="left")
         return bar
 
     def auth(self, register=False, notice=""):
@@ -71,26 +101,51 @@ class Desktop:
         self.current = None
         self.register = register
         bar = self.reset()
-        label(bar, "Disconnected", 10, WHITE).pack(side="right")
-        box = tk.Frame(self.root, bg=WHITE, padx=32, pady=18)
-        box.place(relx=.5, rely=.54, anchor="center")
+        label(bar, "Signed out", 10, "#c6d7f4").pack(side="right")
+        panel = tk.Frame(self.root, bg=WHITE, highlightthickness=1, highlightbackground=LINE)
+        panel.place(relx=.5, rely=.54, anchor="center", relwidth=.91, height=494)
+        intro = tk.Frame(panel, bg="#153664")
+        intro.place(relheight=1, relwidth=.40)
+        label(intro, "LOCAL NETWORK", 9, "#a6cbff", "bold").pack(anchor="w", padx=24, pady=(36, 10))
+        label(intro, "Chat on\nyour LAN.", 22, WHITE, "bold",
+              justify="left").pack(anchor="w", padx=24)
+        art = tk.Canvas(intro, height=155, bg=intro["bg"], highlightthickness=0)
+        art.pack(fill="x", padx=24, pady=15)
+        points = [(26, 45), (110, 83), (191, 25), (178, 134), (40, 137)]
+        for x, y in points:
+            art.create_line(x, y, 110, 83, fill="#6097ee", width=2)
+        for x, y in points:
+            r = 21 if x == 110 else 10
+            art.create_oval(x-r, y-r, x+r, y+r, fill="#367cf3", outline="#9ecaff", width=2)
+            art.create_oval(x-3, y-3, x+3, y+3, fill=WHITE, outline="")
+        label(intro, "Private chats and groups", 10, WHITE, "bold").pack(anchor="w", padx=24)
+        label(intro, "The client verifies the server certificate before signing in.",
+              10, "#c8dcfa", wraplength=200, justify="left").pack(anchor="w", padx=24, pady=7)
+        box = tk.Frame(panel, bg=WHITE, padx=26)
+        box.place(relx=.40, relwidth=.60, rely=.5, anchor="w")
         title = "Create account" if register else "Sign in"
-        label(box, title, 19, NAVY, "bold").pack(anchor="w")
-        label(box, "Server address", color=MUTED).pack(anchor="w", pady=(10, 0))
-        self.host = entry(box, self.config["server_address"])
-        label(box, "TCP port", color=MUTED).pack(anchor="w")
-        self.port = entry(box, self.config["tcp_port"])
-        label(box, "Username", color=MUTED).pack(anchor="w")
+        label(box, title, 19, NAVY, "bold").pack(anchor="w", pady=(0, 12))
+        endpoint = tk.Frame(box, bg=WHITE)
+        endpoint.pack(fill="x")
+        port = tk.Frame(endpoint, bg=WHITE)
+        port.pack(side="right", padx=(10, 0))
+        label(port, "TCP port", 9, MUTED, "bold").pack(anchor="w")
+        self.port = entry(port, self.config["tcp_port"], width=7)
+        label(endpoint, "Server address", 9, MUTED, "bold").pack(anchor="w")
+        self.host = entry(endpoint, self.config["server_address"], width=12)
+        label(box, "Username", 9, MUTED, "bold").pack(anchor="w", pady=(8, 0))
         self.name = entry(box)
-        label(box, "Password", color=MUTED).pack(anchor="w")
+        label(box, "Password", 9, MUTED, "bold").pack(anchor="w", pady=(8, 0))
         self.password = entry(box, show="•")
         self.password.bind("<Return>", lambda _: self.authenticate())
-        self.notice = label(box, notice, 9, MUTED, wraplength=370, width=46)
-        self.notice.pack(pady=5)
+        hint = "Use 12–128 characters for your password." if register else ""
+        self.notice = label(box, notice or hint, 9, RED if notice and "created" not in notice else MUTED,
+                            wraplength=305, justify="left", height=2)
+        self.notice.pack(anchor="w", pady=4)
         self.submit = button(box, title, self.authenticate)
         self.submit.pack(fill="x")
         button(box, "Back to sign in" if register else "Create an account",
-               lambda: self.auth(not register), WHITE, BLUE).pack()
+               lambda: self.auth(not register), WHITE, BLUE).pack(pady=(4, 0))
         self.name.focus_set()
 
     def authenticate(self):
@@ -102,19 +157,19 @@ class Desktop:
             if not 1 <= port <= 65535 or not self.host.get().strip():
                 raise ValueError
         except ValueError:
-            self.notice.config(text="Enter a server address and port from 1 to 65535.")
+            self.notice.config(fg=RED, text="Enter a server address and port from 1 to 65535.")
             return
         if not re.fullmatch("[a-zA-Z0-9_]{3,32}", user) or not 12 <= len(password) <= 128:
-            self.notice.config(text="Use 3–32 letters, digits or underscores and a 12–128 character password.")
+            self.notice.config(fg=RED, text="Use 3–32 letters, digits or underscores and a 12–128 character password.")
             return
         self.config.update(server_address=self.host.get().strip(), tcp_port=port)
         self.password.delete(0, "end")
-        self.notice.config(text="Connecting and verifying TLS…")
+        self.notice.config(fg=BLUE, text="Connecting and verifying TLS…")
         self.submit.config(state="disabled")
         self.login_name = user
         self.session = Session(self.config, user, password, self.register)
 
-    def chats(self, tls):
+    def chats(self, tls, peer):
         self.user = self.login_name
         self.current = None
         self.rows, self.pending, self.more, self.drafts = {}, {}, {}, {}
@@ -122,29 +177,50 @@ class Desktop:
         self.loading = self.deferred = None
         self.last_type = 0
         self.dirty = False
-        self.next_ping = time.monotonic() + 60
+        self.next_ping = 0
         bar = self.reset()
-        button(bar, "Log out", self.auth, "#1044a9").pack(side="right")
-        label(bar, f"●  Connected   ·   {tls}   /   {self.user}", 10, WHITE).pack(side="right", padx=16)
-        side = tk.Frame(self.root, bg=PALE, width=215)
+        button(bar, "Log out", self.auth, "#243f68").pack(side="right")
+        self.details = button(bar, "Connection  ▾", self.toggle_details, NAVY)
+        self.details.pack(side="right", padx=8)
+        label(bar, "●  " + self.user, 10, "#c5e5ff", "bold").pack(side="right")
+        self.diagnostics = tk.Frame(self.root, bg=PALE, padx=18, pady=9)
+        address, port = peer
+        route = "Local loopback" if ipaddress.ip_address(address).is_loopback else "Network peer · route unverified"
+        self.endpoint = label(self.diagnostics, f"{route}   ·   {address}:{port}   ·   TCP / {tls}",
+                              10, NAVY, "bold")
+        self.endpoint.pack(anchor="w")
+        self.rtt = label(self.diagnostics, "RTT pending", 9, BLUE, "bold")
+        self.rtt.pack(side="right")
+        label(self.diagnostics, f"Signed in   ·   Certificate verified for {self.config['tls_server_name']}",
+              9, MUTED).pack(side="left")
+        side = self.side = tk.Frame(self.root, bg=WHITE, width=218)
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
-        tools = tk.Frame(side, bg=PALE)
-        tools.pack(fill="x", padx=14, pady=18)
-        label(tools, "New conversation", 11, NAVY, "bold").pack(anchor="w")
-        label(tools, "Username or group name", 9, MUTED).pack(anchor="w", pady=(9, 0))
+        tools = tk.Frame(side, bg=WHITE)
+        tools.pack(fill="x", padx=14, pady=(18, 10))
+        label(tools, "Conversations", 13, NAVY, "bold").pack(anchor="w")
+        label(tools, "Username or group name", 9, MUTED).pack(anchor="w", pady=(12, 0))
         self.target = entry(tools, width=12)
         self.target.bind("<Return>", lambda _: self.start(False))
-        button(tools, "Private chat", lambda: self.start(False)).pack(fill="x", pady=4)
-        button(tools, "Join or create group", lambda: self.start(True), WHITE, BLUE).pack(fill="x")
-        label(side, "CONVERSATIONS", 9, MUTED, "bold").pack(anchor="w", padx=14, pady=6)
-        self.listbox = tk.Listbox(side, bg=PALE, fg=NAVY, font=(FONT, 11), bd=0,
-                                  selectbackground="#cadaff", selectforeground=BLUE,
-                                  highlightthickness=0, activestyle="none", exportselection=False)
-        self.listbox.pack(fill="both", expand=True, padx=10)
-        self.listbox.bind("<<ListboxSelect>>", self.choose)
-        self.extensions = tk.Frame(side, bg=PALE)
-        self.extensions.pack(fill="x", side="bottom")
+        button(tools, "Private chat", lambda: self.start(False)).pack(fill="x", pady=3)
+        button(tools, "Join or create group", lambda: self.start(True), PALE, BLUE).pack(fill="x")
+        self.extensions = tk.Frame(side, bg=WHITE)
+        self.extensions.pack(side="bottom", fill="x")
+        self.lists = {}
+        self.list_ids = {}
+        self.side_state = None
+        for key, title in (("p:", "PRIVATE"), ("g:", "GROUPS")):
+            section = tk.Frame(side, bg=WHITE)
+            section.pack(fill="both", expand=True, padx=12, pady=6)
+            label(section, title, 9, MUTED, "bold").pack(anchor="w", pady=(0, 4))
+            box = tk.Listbox(section, bg=WHITE, fg=NAVY, font=(FONT, 11), bd=0, height=2,
+                             selectbackground=PALE, selectforeground=BLUE, highlightthickness=0,
+                             activestyle="none", exportselection=False)
+            box.pack(fill="both", expand=True)
+            box.bind("<<ListboxSelect>>", self.choose)
+            self.lists[key] = box
+        self.sidebar()
+        tk.Frame(self.root, width=1, bg=LINE).pack(side="left", fill="y")
         body = tk.Frame(self.root, bg=WHITE)
         body.pack(fill="both", expand=True)
         header = tk.Frame(body, bg=WHITE, padx=17, pady=14)
@@ -158,16 +234,18 @@ class Desktop:
         self.subtitle.pack(anchor="w")
         composer = tk.Frame(body, bg=WHITE, padx=16, pady=12)
         composer.pack(side="bottom", fill="x")
-        self.notice = label(composer, "", 9, BLUE, wraplength=450)
+        self.file_controls = tk.Frame(composer, bg=WHITE)
+        self.file_controls.pack(side="bottom", fill="x")
+        self.notice = label(composer, "Choose a chat to start writing.", 9, MUTED, wraplength=400)
         self.notice.pack(anchor="w")
-        self.send_btn = button(composer, "Send", self.send)
+        self.send_btn = button(composer, "Send  →", self.send)
         self.send_btn.pack(side="right", padx=(10, 0))
         self.compose = entry(composer, width=16)
         self.compose.bind("<Return>", self.send)
         self.compose.bind("<KeyRelease>", self.typing)
         self.compose.config(state="disabled")
         self.send_btn.config(state="disabled")
-        self.canvas = tk.Canvas(body, bg=ICE, highlightthickness=0)
+        self.canvas = tk.Canvas(body, bg=ICE, highlightthickness=0, yscrollincrement=1)
         scroll = ttk.Scrollbar(body, command=self.canvas.yview)
         scroll.pack(side="right", fill="y")
         self.canvas.config(yscrollcommand=scroll.set)
@@ -176,16 +254,46 @@ class Desktop:
         self.receipts = {}
         self.feed = tk.Frame(self.canvas, bg=ICE)
         window = self.canvas.create_window(0, 0, anchor="nw", window=self.feed)
-        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfig(window, width=e.width))
+        self.wrap = 300
+        self.canvas.bind("<Configure>", lambda e: self.resize_feed(window, e.width))
         self.feed.bind("<Configure>", lambda _: self.canvas.config(scrollregion=self.canvas.bbox("all")))
-        for seq, step in (("<Button-4>", -1), ("<Button-5>", 1), ("<MouseWheel>", 0)):
-            self.root.bind(seq, lambda e, s=step: self.canvas.yview_scroll(
-                s or (-1 if e.delta > 0 else 1), "units") if self.user else None)
+        label(self.feed, "Your conversations", 16, NAVY, "bold").pack(pady=(94, 6))
+        label(self.feed, "Enter a username for a private chat\nor join a group by name.",
+              11, MUTED).pack()
+        for seq in ("<Button-4>", "<Button-5>", "<MouseWheel>"):
+            self.root.bind(seq, self.wheel)
+
+    def toggle_details(self):
+        if self.diagnostics.winfo_manager():
+            self.diagnostics.pack_forget()
+            self.details.config(text="Connection  ▾")
+        else:
+            self.diagnostics.pack(before=self.side, fill="x")
+            self.details.config(text="Connection  ▴")
+
+    def resize_feed(self, window, width):
+        follow = self.canvas.yview()[1] >= .995
+        self.canvas.itemconfig(window, width=width)
+        wrap = max(180, int(width * .68))
+        if wrap != self.wrap:
+            self.wrap = wrap
+            for card in self.feed.winfo_children():
+                if isinstance(card, Bubble):
+                    card.reflow(wrap)
+        if follow:
+            self.root.after_idle(self.scroll, self.canvas, False)
+
+    def wheel(self, event):
+        if not self.user or not str(event.widget).startswith(str(self.canvas)):
+            return
+        if self.canvas.yview() != (0.0, 1.0):
+            up = event.num == 4 or event.delta > 0
+            self.canvas.yview_scroll(-48 if up else 48, "units")
 
     def start(self, group):
         name = self.target.get().strip()
         if not re.fullmatch("[A-Za-z0-9_]{1,32}", name) or (not group and (len(name)<3 or name == self.user)):
-            self.notice.config(text="Enter a valid group or another user's name.")
+            self.notice.config(text="Enter a valid group or another user's name.", fg=RED)
             return
         if group:
             self.session.submit("join", name)
@@ -201,16 +309,29 @@ class Desktop:
         return next(n for n in cid.split(":")[1:] if n != self.user)
 
     def sidebar(self):
-        self.listbox.delete(0, "end")
-        for i, cid in enumerate(self.rows):
-            self.listbox.insert("end", ("  ●  " if cid in self.unread else "     ") + self.display_name(cid))
-            if cid == self.current:
-                self.listbox.selection_set(i)
+        state = (tuple(self.rows), self.current, frozenset(self.unread))
+        if state == self.side_state:
+            return
+        self.side_state = state
+        for key, box in self.lists.items():
+            ids = [cid for cid in self.rows if cid.startswith(key)]
+            self.list_ids[box] = ids
+            box.config(state="normal")
+            box.delete(0, "end")
+            if not ids:
+                box.insert("end", "  No chats yet" if key == "p:" else "  No groups yet")
+                box.config(state="disabled", disabledforeground=MUTED)
+            for i, cid in enumerate(ids):
+                marker = "● " if cid in self.unread else ""
+                box.insert("end", "  " + marker + self.display_name(cid))
+                if cid == self.current:
+                    box.selection_set(i)
+                    box.see(i)
 
-    def choose(self, _):
-        selected = self.listbox.curselection()
+    def choose(self, event):
+        selected = event.widget.curselection()
         if selected:
-            self.select(list(self.rows)[selected[0]])
+            self.select(self.list_ids[event.widget][selected[0]])
 
     def select(self, cid):
         if self.current:
@@ -229,7 +350,7 @@ class Desktop:
         self.compose.insert(0, self.drafts.get(cid, ""))
         self.compose.focus_set()
         self.send_btn.config(state="normal")
-        self.notice.config(text="", fg=BLUE)
+        self.notice.config(text="Write a message  ·  Enter to send", fg=MUTED)
         self.render()
         self.history(first=True)
 
@@ -256,7 +377,7 @@ class Desktop:
         self.pending[mid] = (self.current, text)
         self.session.submit("message", self.current, text, mid)
         self.compose.delete(0, "end")
-        self.notice.config(text="", fg=BLUE)
+        self.notice.config(text="Write a message  ·  Enter to send", fg=MUTED)
         self.typing()
 
     def typing(self, _=None):
@@ -269,6 +390,7 @@ class Desktop:
 
     def render(self, earlier=False):
         cid = self.current
+        follow = not self.visible_ids or self.visible_cid != cid or self.canvas.yview()[1] >= .995
         self.dirty = False
         self.older.config(state="normal" if self.more.get(cid) and not self.loading else "disabled")
         messages = sorted(self.rows[cid].values(), key=lambda m: (m["created_at"], m["message_id"]))
@@ -285,15 +407,14 @@ class Desktop:
             status = self.rows[cid][mid].get("status", "History")
             if previous != status:
                 widget.config(text=prefix + status)
+                widget.master.reflow(self.wrap)
                 self.receipts[mid] = widget, prefix, status
         if not messages:
-            label(self.feed, "No messages yet", 11, MUTED).pack(pady=40)
+            label(self.feed, "No messages yet", 12, MUTED, "bold").pack(pady=60)
         if ids and ids == self.visible_ids:
             return  # Receipt-only updates preserve the current scroll position.
         for event in messages[len(self.visible_ids):]:
             mine = event["sender"] == self.user
-            card = tk.Frame(self.feed, bg=BLUE if mine else WHITE, padx=13, pady=8)
-            card.pack(anchor="e" if mine else "w", padx=18, pady=6)
             stamp = datetime.fromisoformat(event["created_at"]).astimezone().strftime("%d %b  %H:%M")
             meta = "You" if mine else event["sender"]
             meta += "  ·  " + stamp
@@ -303,18 +424,17 @@ class Desktop:
                 meta = prefix + status
             elif event["source"] == "offline":
                 meta += "  ·  Offline replay"
-            header = label(card, meta, 9, "#d6eaff" if mine else BLUE, "bold")
-            header.pack(anchor="w")
+            card = Bubble(self.feed, mine, meta, event["text"], self.wrap)
+            card.pack(anchor="e" if mine else "w", padx=18, pady=6)
             if mine:
-                self.receipts[event["message_id"]] = header, prefix, status
-            label(card, event["text"], 11, WHITE if mine else NAVY,
-                  wraplength=350, justify="left").pack(anchor="w", pady=(3, 0))
+                self.receipts[event["message_id"]] = card.header, prefix, status
             if (not mine and cid.startswith("p:") and event["message_id"] not in self.opened
                     and event["source"] != "history"):
                 self.opened.add(event["message_id"])
                 self.session.submit("read", event)
         self.visible_ids = ids
-        self.root.after_idle(self.scroll, self.canvas, earlier)
+        if earlier or follow or messages[-1]["sender"] == self.user:
+            self.root.after_idle(self.scroll, self.canvas, earlier)
 
     def scroll(self, canvas, earlier):
         if canvas.winfo_exists():
@@ -324,18 +444,21 @@ class Desktop:
     def handle(self, event):
         kind = event["type"]
         if kind == "DISCONNECTED":
-            self.auth(notice=event["detail"])
+            retry = not self.user
+            self.auth(self.register if retry else False, event["detail"])
+            if retry:
+                self.name.insert(0, self.login_name)
         elif kind == "REGISTER_OK":
             self.auth(notice="Account created. Sign in to continue.")
             self.name.insert(0, self.login_name)
         elif kind == "LOGIN_OK":
-            self.chats(event["tls"])
+            self.chats(event["tls"], event["peer"])
         elif kind == "ERROR":
             if not self.user:
                 self.auth(self.register, event["detail"])
                 self.name.insert(0, self.login_name)
             else:
-                self.notice.config(text=event["detail"], fg="#ad3427")
+                self.notice.config(text=event["detail"], fg=RED)
                 if self.pending:
                     cid, text = self.pending.popitem()[1]
                     if cid == self.current and not self.compose.get():
@@ -395,10 +518,13 @@ class Desktop:
                 if time.monotonic() >= self.next_ping:
                     self.session.submit("ping")
                     self.next_ping = time.monotonic() + 60
+                elapsed = self.session.client.last_rtt_ms
+                if elapsed is not None:
+                    self.rtt.config(text=f"Last PING RTT   {elapsed:.1f} ms")
                 if self.current:
                     active = self.session.client.is_typing(self.current)
                     normal = "Group conversation" if self.current.startswith("g:") else "Private conversation"
-                    self.subtitle.config(text="Typing…" if active else normal)
+                    self.subtitle.config(text="Typing…" if active else normal, fg=BLUE if active else MUTED)
         finally:
             self.timer = self.root.after(30, self.poll)
 

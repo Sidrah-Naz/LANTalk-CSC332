@@ -1,4 +1,4 @@
-# Stage 7A · single-host loopback measurements
+# Single-host loopback measurements
 
 The checked-in cloud/ data uses the application at b4eb097 on one Linux
 cloud instance (four CPU quota, Python 3.12.14, Xvfb for Tk). Traffic
@@ -114,3 +114,30 @@ first ten measured events in each run and 737, 760 and 794 ms for the last
 ten. Desktop.render rebuilds the conversation and the two windows share
 one Tk event loop. Profile that work locally before drawing conclusions
 about the transport. No physical display or routed link was measured.
+
+
+## Windows loopback
+
+Compare 82868d5 with ca1959a. Use the Windows commands in [the handover](../docs/LOCAL_HANDOVER.md#local-experiments) with a new output path. The load harness now reports a disconnected recipient before composing its ID. It still aborts the trial. Do not combine incomplete trials with successful rows. See [evidence locations](../docs/REQUIREMENTS_MATRIX.md#evidence-inventory).
+
+Python 3.14.3, Tcl/Tk 8.6, Python OpenSSL 3.0.18, Git OpenSSL 3.5.6. All 101 tests passed, zero skipped. Initial 99 passes and three errors came from a pytest ID exceeding the Windows environment limit and cascading teardown errors. Short labels retain the original oversized payload.
+
+Pooled mean / nearest-rank p95 in ms. Three 60-second runs per size, two messages per second per client, 128 bytes. Same host, config, rates and workloads. Each completed set has 11,520 confirmed messages and zero failed slots. This excludes aborted attempts described below.
+
+| Clients | Recipient before | Recipient after | Confirmation before | Confirmation after | Confirmed/s before → after |
+|---|---|---|---|---|---|
+|2|10.14 / 21.98|9.81 / 38.45|23.58 / 36.12|18.27 / 101.38|4 → 4|
+|10|94.51 / 211.77|632.89 / 5071.30|148.85 / 247.80|819.26 / 6055.86|20 → 20|
+|20|291.97 / 981.20|27.00 / 51.39|487.59 / 1312.75|55.20 / 78.44|39.88 → 40|
+
+300 observations per type per build. READ display 1521.19 / 2724.48 → 32.60 / 49.07. First and last ten means pooled across runs 331.30 → 2608.20 before, 37.77 → 32.85 after. Typing 31.39 / 36.12 → 30.84 / 32.66. Both feedback clients share a Tk loop. Their documented geometry extends beyond the 1536 logical pixel desktop. Display times measure Tk updates, not screen scanout.
+
+Separate diagnostic samples in profile.csv and profile-after.csv contain operation, message count (zero for server), elapsed ns. The pre-change Desktop.render mean at 4–13 and 94–103 messages grew from 32.98 to 126.26 ms, versus 0.68 and 0.68 after. Multiple rebuilds and Tk idle layout compound the delay. The client now appends cards, changes receipt labels in place and rebuilds on a changed prefix or conversation. Receipt-only updates leave scrolling untouched.
+
+The baseline 12-second 20-client probe recorded 107.94 ms mean and 756.92 ms p95 entering BEGIN IMMEDIATE. Commit and protocol send p95 were 2.42 and 0.62 ms. Sampled stacks did not establish a send-lock bottleneck. The per-server chat writer lock queues storage and receipt transactions before SQLite retries, outside socket operations. Combined diagnostic samples including feedback show BEGIN p95 650.94 → 0.11 ms. The post-change load probe aborted early, so this is directional only. The comparison includes two simultaneous code changes and cannot isolate all scheduling effects.
+
+Retain the outlier. At 10 clients after, run 2 averaged 1864.79 ms to receive versus 17.01 and 16.88 for runs 1 and 3. Maximum sender lateness was 8.56 ms. Delay was already present by STORED. The cause of this intermittent stall remains unknown. At two clients the tail also worsened. Investigate transaction wait, disk flush and worker scheduling together before further changes.
+
+## Evidence and exceptions
+
+Baseline 20-client run 3 and its first retry aborted with a cleared client username during private_id sorting. The second retry completed. No rows for aborted trials were emitted. The separate post-change diagnostic also hit this failure. Do not infer disconnect-free operation. Windows temporary database cleanup failed twice after changes (WinError 32). The last five load trials and post-change feedback used the same installed Python 3.14.3 executable directly for server children instead of the venv launcher. The experiment inputs and timed code were unchanged. This launcher difference and uncontrolled background load limit strict comparisons.

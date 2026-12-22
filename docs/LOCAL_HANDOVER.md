@@ -1,3 +1,5 @@
+> Historical Stage 7A snapshot. For the current checkout use [the teammate handover](TEAMMATE_HANDOVER.md) and [audit](REQUIREMENTS_MATRIX.md).
+
 # LANTalk · local handover after Stage 7A
 
 Repository [Sidrah-Naz/LANTalk-CSC332](https://github.com/Sidrah-Naz/LANTalk-CSC332),

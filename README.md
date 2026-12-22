@@ -1,6 +1,8 @@
 # LANTalk
 
-LANTalk is a planned real-time chat and file-sharing system for devices on the same local network. The project uses Python sockets to apply transport protocols, secure communication, and local persistence in a client-server application.
+Python socket chat for a private LAN. Two Tk clients can exchange private and group messages over verified TLS, retrieve history and receive missed messages. File sharing, discovery and live contacts await integration.
+
+[Architecture](docs/ARCHITECTURE.md) · [Protocol](docs/protocol.md) · [Requirements and evidence](docs/REQUIREMENTS_MATRIX.md) · [Teammate handover](docs/TEAMMATE_HANDOVER.md) · [Experiments](experiments/README.md)
 
 ## Academic information
 
@@ -19,29 +21,16 @@ LANTalk is a planned real-time chat and file-sharing system for devices on the s
 | Sidrah Naz | F2024-1268 | Repository owner and project contributor |
 | Fatimah Adeel | F2025-0931 | Project contributor |
 
-## Objectives
-
-- Design a client-server system for real-time communication on a LAN.
-- Apply TCP and UDP where appropriate and document the transport choices.
-- Use TLS to protect supported connections and SQLite for local persistence.
-- Test the implementation and document networking experiments and packet captures.
-
-## Planned core features
-
-- Exchange chat messages in real time between connected LAN clients.
-- Transfer files between LAN clients.
-- Document the application protocol and test communication across multiple clients.
-
 ## Selected extensions
 
 The proposal selects TLS with server identity verification, plus typing indicators and read receipts with measured display delay.
 
 ## Technology stack
 
-| Technology | Planned use |
+| Technology | Role |
 | --- | --- |
 | Python sockets | Network programming |
-| TCP and UDP | Transport protocols |
+| TCP / UDP | TLS chat / reserved discovery and presence schemas |
 | TLS | Encrypted connections |
 | SQLite | Local data storage |
 
@@ -56,11 +45,11 @@ The proposal selects TLS with server identity verification, plus typing indicato
 | config/ | Configuration examples and defaults |
 | experiments/ | Networking experiments and results |
 | captures/ | Packet capture samples |
-| docs/ | Project proposal and supporting documentation |
+| docs/ | Contracts, audit and handover |
 
 ## Development setup
 
-Use Python 3.12 with Tk and venv. On Linux install the matching python3-tk
+Install Git and OpenSSL 3 (openssl on PATH) before testing. Clone with `git clone https://github.com/Sidrah-Naz/LANTalk-CSC332.git` and enter `LANTalk-CSC332`. Use Python 3.12 (cloud) or 3.14.3 (Windows) with Tk and venv. On Linux install the matching python3-tk
 and python3-venv packages if missing. On Windows include Tcl/Tk in Python setup.
 From the repository root run the block for your system.
 
@@ -74,7 +63,7 @@ python3 -m venv .venv
 Windows PowerShell
 
 ```powershell
-py -3.12 -m venv .venv
+python -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
@@ -97,7 +86,7 @@ only public trust material. The example paths match the development certificate 
 
 See the [framing and protocol reference](docs/protocol.md) and [work plan](docs/work-plan.md).
 
-The proposed location for the final proposal is `docs/Project_Proposal.pdf`.
+The submitted proposal is held outside this repository. See the requirements matrix for evidence limits.
 
 ## TLS account server
 
@@ -137,7 +126,7 @@ channel. Keep the trusted identity independent of UDP discovery.
   constant-time comparison. Unknown users incur the same derivation cost.
 - Each TLS worker owns its SQLite connection. Uniqueness is enforced during
   insertion. WAL permits readers during writes. Existing tables survive startup.
-  Conversation, membership, message and per-recipient delivery tables are reserved.
+  Messages and per-recipient delivery rows commit together.
 - One active connection per username. A registry lock protects login and cleanup.
   A separate send lock serializes frames. The random 256-bit session label
   cannot authorize another connection. LOGOUT closes the stream. Disconnects
@@ -184,7 +173,7 @@ command queue and send lock. These integrations are pending.
 The [private chat](docs/evidence/private.png), [group chat](docs/evidence/group.png)
 and [offline replay](docs/evidence/replay.png) screenshots show two Tk windows
 using temporary accounts and a separate TLS server on one cloud host.
-They document functional checks only. Windows and routed-LAN checks remain.
+They document functional checks only. Windows loopback results are documented separately. Routed checks remain.
 
 On Linux with Xvfb, xauth and ImageMagick's import utility, use a fresh output
 directory and an isolated display for captures. Never capture a shared screen

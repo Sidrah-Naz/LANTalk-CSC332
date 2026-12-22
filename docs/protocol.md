@@ -1,7 +1,6 @@
-# LANTalk wire contract for review
+# LANTalk wire contract
 
-The shared codec validates structure and direction. Application workflows,
-permissions, timers, network configuration and TLS belong to later stages.
+The shared codec validates structure and direction. The server applies authentication and authorization after decoding. UDP and FILE_* have schemas only.
 
 Use send_message and receive_message with sender="client" or sender="server"
 for the origin of each frame. Set the expected origin from the connection.
@@ -25,7 +24,7 @@ as four unsigned big-endian bytes. The prefix excludes itself.
 send_frame takes encoded bytes. receive_frame returns exactly one body.
 Validate before sending and after decoding. Never log raw credentials.
 
-- Catch ProtocolError at the message boundary and inspect its code. Reject before reading a body.
+- Catch ProtocolError at the message boundary and inspect its code. Reject invalid lengths before reading a body.
   Zero means 400, over limit means 413. Close without resynchronizing.
 - Catch EOFError on disconnect or truncation and OSError on timeout or I/O
   failure. Close that connection, release its state and never retry a partial
@@ -52,15 +51,15 @@ S means server. Session authority stays on the authenticated TLS connection.
 | LOGIN | username, password | C → S, LOGIN_OK or ERROR |
 | LOGIN_OK | session_id | S → C, start pending replay |
 | LOGOUT | none | C → S, invalidate session and close |
-| ERROR | code (integer), detail (text) | Failure of current operation |
+| ERROR | code (integer), detail (text), transfer_id? | Failure of current operation |
 | GROUP_JOIN | group_id | C → S, check access, reply GROUP_JOINED |
 | GROUP_JOINED | group_id, conversation_id | S → C, membership confirmed |
 | HISTORY | conversation_id, before_id? | C → S, fetch older records exclusively before cursor |
 | HISTORY_END | conversation_id, more (boolean) | S → C after zero or more history MSG frames |
 | MSG | conversation_id, message_id, text | C → S, persist then STORED |
-| MSG | conversation_id, message_id, text, sender, source | S → C, source is live, offline or history |
-| STORED | conversation_id, message_id | S → author after database commit |
-| DELIVERED | conversation_id, message_id | Recipient → S → author after receipt |
+| MSG | conversation_id, message_id, text, sender, source, created_at? | S → C, source is live, offline or history |
+| STORED | conversation_id, message_id, created_at? | S → author after database commit |
+| DELIVERED | conversation_id, message_id, recipient? (server only) | Recipient → S → author after receipt |
 | READ | conversation_id, message_id | Recipient → S → author when private message opens |
 | TYPING | conversation_id, active (boolean) | C → S → private peer, no acknowledgement |
 | PING | nonce | Either authenticated endpoint requests a liveness check |
@@ -85,9 +84,9 @@ Example bodies (prefix omitted)
 
     {"type":"PING","nonce":"p1"}
     {"type":"PONG","nonce":"p1"}
-    {"type":"TYPING","conversation_id":"c1","active":true}
-    {"type":"MSG","conversation_id":"c1","message_id":"m1","text":"سلام"}
-    {"type":"STORED","conversation_id":"c1","message_id":"m1"}
+    {"type":"TYPING","conversation_id":"p:Ali:Mira","active":true}
+    {"type":"MSG","conversation_id":"p:Ali:Mira","message_id":"m1","text":"سلام"}
+    {"type":"STORED","conversation_id":"p:Ali:Mira","message_id":"m1","created_at":"2026-12-01T12:00:00+00:00"}
 
 ## Fatimah's integration boundary
 

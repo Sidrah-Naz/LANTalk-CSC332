@@ -24,7 +24,7 @@ background events for the Tk thread.
 
 - Cloud (R1, R2, R6–R8) — test raw sockets, malformed input, TLS trust and name rejection,
   salted PBKDF2 login, chat and replay, concurrency up to at least 20 clients,
-  extension timing and integrated transfer integrity. Only setup checks exist today.
+  extension timing and integrated transfer integrity. See [verified coverage](REQUIREMENTS_MATRIX.md).
 - Windows — recreate the environment on both laptops, check native Tk interaction,
   paths, certificates, firewall and two-machine demo. Run the proposed 2/10/20-client
   workloads and measure typing and read display delays on one clock.
@@ -37,9 +37,4 @@ background events for the Tk thread.
 
 ## Points to settle before integration
 
-The proposal fits P2. Its sequence includes STORED but the message table lacks
-its fields. Specify these separately from DELIVERED. Clarify whether UDP session
-IDs are public identifiers before exposing any reusable login credential.
-For R5, plan how to correlate encrypted traffic with application events without
-publishing private keys. Distinguish sender-clock confirmation delay from
-one-way delivery. Group allocation remains pending.
+STORED and the public session label are specified in [the protocol](protocol.md). Agree on UDP spoofing controls, the allocated group block and correlation of TLS packets with sanitized application events before the routed lab.

@@ -67,7 +67,8 @@ def test_desktop(config):
             sender.compose.insert(0, text)
             sender.send_btn.invoke()
             mid = next(iter(sender.pending))
-            wait(lambda: sender.rows[sender.current].get(mid, {}).get("status") == state)
+            wait(lambda: sender.rows[sender.current].get(mid, {}).get("status") == state
+                 and mid in peer.rows[peer.current])
             assert peer.rows[peer.current][mid]["text"] == text
             assert text in [w["text"] for card in peer.feed.winfo_children()
                             for w in card.winfo_children()]

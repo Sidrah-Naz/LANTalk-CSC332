@@ -146,3 +146,52 @@ channel. Keep the trusted identity independent of UDP discovery.
   requests per connection. Handshake timeout is 10 seconds. Socket inactivity
   limits are 60 seconds before login and 300 afterwards. These limits do not
   prevent repeated reconnections. Keep the server on a private lab network.
+
+## Desktop client
+
+From the repository root use the Python environment described above. Install
+Tk and OpenSSL 3 with the openssl command on PATH. For a fresh checkout run
+the certificate command once, then start the server. Leave that terminal
+open. Run the client command in each of two additional terminals.
+
+| Step | Linux | Windows PowerShell |
+| --- | --- | --- |
+| Certificates | `.venv/bin/python -m server.devcert secrets` | `.venv\Scripts\python.exe -m server.devcert secrets` |
+| Server | `.venv/bin/python -m server.main config/example.json` | `.venv\Scripts\python.exe -m server.main config/example.json` |
+| Client | `.venv/bin/python -m client.gui config/example.json` | `.venv\Scripts\python.exe -m client.gui config/example.json` |
+
+In VS Code open the checkout folder, select the .venv interpreter and use
+the integrated terminals. Use config/local.json for a different deployment.
+The address and port fields change only the connection destination. CA and
+server name validation stay enabled.
+
+Create two separate accounts. Sign in, enter the other username and choose
+Private chat. Enter the same group name on both sides and use Join or create
+group. Press Enter to send. Load earlier requests the previous history page.
+The sidebar lists conversations opened or received during this login.
+Group delivery indicates at least one recipient acknowledged. History marks
+older outgoing messages whose current receipt state was not supplied.
+Sign out with Log out. Sign back in to see pending messages.
+
+Each login has a fresh Session. One worker connects and processes outgoing
+commands, another receives frames. Tk polls the event queue every 30 ms.
+Future discovery can populate the address fields. The sidebar extensions
+frame is reserved for contacts and presence. File controls can use the same
+command queue and send lock. These integrations are pending.
+
+### Cloud evidence
+
+The [private chat](docs/evidence/private.png), [group chat](docs/evidence/group.png)
+and [offline replay](docs/evidence/replay.png) screenshots show two Tk windows
+using temporary accounts and a separate TLS server on one cloud host.
+They document functional checks only. Windows and routed-LAN checks remain.
+
+On Linux with Xvfb, xauth and ImageMagick's import utility, use a fresh output
+directory and an isolated display for captures. Never capture a shared screen
+with private information. The regular suite does not write screenshots.
+
+```sh
+out=$(mktemp -d)
+LANTALK_CAPTURE="$out" xvfb-run -a -s "-screen 0 1720x720x24" python -m pytest -q tests/test_desktop.py
+echo "$out"
+```

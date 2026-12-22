@@ -109,6 +109,14 @@ def receipt(db, user, msg, offered):
 
 def history(db, user, msg):
     cid = msg["conversation_id"]
+    # A valid pair can open an empty chat before its first stored message.
+    if cid.startswith("p:") and not db.execute(
+            "SELECT 1 FROM conversations WHERE id=?", (cid,)).fetchone():
+        private_names(db, cid, user)
+        if "before_id" in msg:
+            raise ProtocolError("Invalid history cursor")
+        yield dict(type="HISTORY_END", conversation_id=cid, more=False)
+        return
     require_member(db, cid, user)
     # Joining a public group never grants access to pre-join messages.
     visible = """ FROM messages m WHERE conversation_id=? AND

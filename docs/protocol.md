@@ -153,5 +153,49 @@ Keep the configured CA and TLS name. UDP never uses this stream.
 - history(conversation) requests up to 50 newest visible messages, returned
   oldest first by (created_at, message_id). If HISTORY_END.more is true,
   use the first returned ID as before_id for the next page. The cursor must
-  be visible in that conversation. Do not acknowledge history. Offline replay
-  and READ handling remain future work.
+  be visible in that conversation. Do not acknowledge history. See the replay rules below.
+
+## Reconnection and receipts
+
+Each SQLite deliveries row belongs to one (message_id, recipient) pair.
+A partial index covers pending rows. The transaction creating the message
+also records all recipients, including offline group members. STORED means
+that transaction committed. No acknowledgement is needed from the sender.
+
+1. After LOGIN_OK the server replays the signed-in user's pending rows in
+   insertion order with source offline and the original IDs and timestamps.
+   The login worker takes a high-water mark on the append-only messages
+   table while holding the outgoing lock. Live routing skips rows up to
+   that mark. Later live traffic can interleave with replay.
+2. Up to 16 replay messages await acknowledgement at once. For every
+   received MSG call Client.accept(event) in the receive loop. It merges
+   by account, conversation and message ID before acknowledging live and
+   offline copies. Render only new entries. History merges without receipts.
+   Reuse the same inbox dictionary when constructing a replacement Client.
+3. The server checks the authenticated recipient and conversation. The first
+   DELIVERED requires a live or replay frame sent on this session. It sets
+   delivered_at once, frees replay capacity and alerts the online author.
+   On opening an accepted private message call Client.read(event). READ
+   requires delivered_at and sets read_at once. Invalid receipts return
+   403. Repeats leave timestamps unchanged and produce no new notification.
+
+Pending messages survive restarts. Delivery attempts repeat on reconnect
+until acknowledged. Losing an acknowledgement can repeat a frame. This is
+at-least-once replay with deduplicated presentation while the inbox survives.
+The in-memory inbox is lost on client process exit. Recover acknowledged
+content through history. Receipt notifications to offline authors are not
+queued. A receipt records a client assertion, not proof a human read it.
+
+## Transient client state
+
+Client.typing(private_id, active) requires two existing accounts and the
+authenticated sender in the canonical private ID. It works before the first
+message. No typing state enters SQLite. Poll is_typing(private_id) for display.
+True refreshes the three-second monotonic deadline. False clears immediately.
+Peer loss expires naturally. Closing the local client clears all indicators.
+
+With a running receiver, call Client.ping() for one outstanding probe.
+Only a matching PONG cancels the deadline (default ten seconds). A missed
+deadline, including a stalled receiver, closes the connection. The server
+releases the session on disconnect or inactivity timeout. Probes are explicit
+and independent of UDP presence. Reconnect with a fresh TLS client and login.

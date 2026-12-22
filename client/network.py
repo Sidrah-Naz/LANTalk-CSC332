@@ -2,23 +2,97 @@
 import secrets
 import socket
 import threading
+import time
 
-from shared.protocol import receive_message, send_message
+from shared.protocol import TYPING_SECONDS, ProtocolError, receive_message, send_message
 from shared.tls import connect_tls
 
 
 class Client:
-    def __init__(self, config):
+    def __init__(self, config, inbox=None):
+        self.inbox = {} if inbox is None else inbox
+        self.indicators = {}
+        self.state_lock = threading.Lock()
+        self.probe = None
         self.sock = connect_tls(config)
         self.lock = threading.Lock()
         self.username = self.session_id = None
 
     def send(self, kind, **fields):
-        with self.lock:
-            send_message(self.sock, dict(type=kind, **fields), sender="client")
+        try:
+            with self.lock:
+                send_message(self.sock, dict(type=kind, **fields), sender="client")
+        except OSError:
+            self.close()
+            raise
 
     def receive(self):
-        return receive_message(self.sock, sender="server")
+        try:
+            event = receive_message(self.sock, sender="server")
+        except (OSError, EOFError, ProtocolError):
+            self.close()
+            raise
+        kind = event["type"]
+        if kind == "TYPING":
+            cid = event["conversation_id"]
+            with self.state_lock:
+                if event["active"]:
+                    self.indicators[cid] = time.monotonic() + TYPING_SECONDS
+                else:
+                    self.indicators.pop(cid, None)
+        elif kind == "PING" and self.username:
+            self.send("PONG", nonce=event["nonce"])
+        elif kind == "PONG":
+            with self.state_lock:
+                if self.probe and self.probe[0] == event["nonce"]:
+                    self.probe[1].cancel()
+                    self.probe = None
+        return event
+
+    def ping(self, timeout=10):
+        """Call with a running receiver. A missed reply interrupts blocked reads."""
+        if not self.username or timeout <= 0:
+            raise ValueError("Authenticated session and positive timeout required")
+        nonce = secrets.token_hex(16)
+        timer = threading.Timer(timeout, self._expire, args=(nonce,))
+        timer.daemon = True
+        with self.state_lock:
+            if self.probe:
+                raise RuntimeError("Probe already outstanding")
+            self.probe = nonce, timer
+            timer.start()
+        self.send("PING", nonce=nonce)
+        return nonce
+
+    def _expire(self, nonce):
+        with self.state_lock:
+            if self.probe and self.probe[0] == nonce:
+                self._close_locked()
+
+    def typing(self, conversation, active):
+        self.send("TYPING", conversation_id=conversation, active=active)
+
+    def is_typing(self, conversation):
+        with self.state_lock:
+            if self.indicators.get(conversation, 0) > time.monotonic():
+                return True
+            self.indicators.pop(conversation, None)
+            return False
+
+    def accept(self, event):
+        """Merge before acknowledging. Return True only for a new display row."""
+        if event["type"] != "MSG" or not self.username:
+            raise ValueError("Expected a signed-in message")
+        key = (self.username, event["conversation_id"], event["message_id"])
+        fresh = key not in self.inbox
+        self.inbox.setdefault(key, event.copy())
+        if event["source"] != "history":
+            self.delivered(event)
+        return fresh
+
+    def read(self, event):
+        self.send("READ", conversation_id=event["conversation_id"],
+                  message_id=event["message_id"])
 
     def register(self, username, password):
         if self.username:
@@ -68,6 +142,14 @@ class Client:
             self.close()
 
     def close(self):
+        with self.state_lock:
+            self._close_locked()
+
+    def _close_locked(self):
+        self.indicators.clear()
+        if self.probe:
+            self.probe[1].cancel()
+            self.probe = None
         self.username = self.session_id = None
         try:
             self.sock.shutdown(socket.SHUT_RDWR)

@@ -23,12 +23,17 @@ def require_member(db, cid, user):
         raise ProtocolError("Membership required", 403)
 
 
-def prepare_private(db, cid, user):
+def private_names(db, cid, user):
     names = cid.split(":")[1:]
-    if len(names) != 2 or user not in names or names[0] >= names[1]:
+    if not cid.startswith("p:") or len(names) != 2 or user not in names or names[0] >= names[1]:
         raise ProtocolError("Invalid private conversation")
     if db.execute("SELECT count(*) FROM accounts WHERE username IN (?,?)", names).fetchone()[0] != 2:
         raise ProtocolError("Unknown recipient")
+    return names
+
+
+def prepare_private(db, cid, user):
+    names = private_names(db, cid, user)
     db.execute("INSERT OR IGNORE INTO conversations VALUES (?, 'private')", (cid,))
     db.executemany("INSERT OR IGNORE INTO members VALUES (?, ?)", [(cid, n) for n in names])
 
@@ -50,34 +55,56 @@ def store(db, user, msg):
         stamp = old[3] if old else datetime.now(timezone.utc).isoformat()
         ack = dict(type="STORED", conversation_id=cid, message_id=mid, created_at=stamp)
         if old:
-            return ack, None, []
+            return ack, None, [], None
         event = dict(msg, sender=user, source="live", created_at=stamp)
         # Reserve space for longer source labels before accepting the message.
         encode_message(dict(event, source="history"), sender="server")
-        db.execute("INSERT INTO messages(id,conversation_id,sender,body,created_at) VALUES(?,?,?,?,?)",
+        inserted = db.execute("INSERT INTO messages(id,conversation_id,sender,body,created_at) VALUES(?,?,?,?,?)",
                    (mid, cid, user, msg["text"], stamp))
         peers = [row[0] for row in db.execute(
             "SELECT username FROM members WHERE conversation_id=? AND username<>?", (cid, user))]
         db.executemany("INSERT INTO deliveries(message_id,recipient) VALUES(?,?)",
                        [(mid, peer) for peer in peers])
-    return ack, event, peers
+    return ack, event, peers, inserted.lastrowid
 
 
-def delivered(db, user, msg):
+def pending(db, user, after, cutoff, limit):
+    return db.execute("""
+        SELECT m.rowid, m.id, m.conversation_id, m.sender, m.body, m.created_at
+        FROM deliveries d JOIN messages m ON m.id=d.message_id
+        WHERE d.recipient=? AND d.delivered_at IS NULL
+          AND m.rowid > ? AND m.rowid <= ?
+        ORDER BY m.rowid LIMIT ?
+    """, (user, after, cutoff, limit)).fetchall()
+
+
+def receipt(db, user, msg, offered):
     mid, cid = msg["message_id"], msg["conversation_id"]
     with db:
-        result = db.execute("""
-            UPDATE deliveries SET delivered_at=CURRENT_TIMESTAMP
-            WHERE message_id=? AND recipient=? AND delivered_at IS NULL
-            AND EXISTS (SELECT 1 FROM messages WHERE id=? AND conversation_id=?)
-        """, (mid, user, mid, cid))
+        db.execute("BEGIN IMMEDIATE")
         row = db.execute("""
-            SELECT sender FROM messages JOIN deliveries ON messages.id=deliveries.message_id
+            SELECT sender, delivered_at, read_at FROM messages
+            JOIN deliveries ON messages.id=deliveries.message_id
             WHERE id=? AND conversation_id=? AND recipient=?
         """, (mid, cid, user)).fetchone()
         if not row:
-            raise ProtocolError("Invalid delivery", 403)
-    return row[0] if result.rowcount else None
+            raise ProtocolError("Invalid receipt", 403)
+        author, delivered, read = row
+        if msg["type"] == "READ":
+            if not delivered or not cid.startswith("p:"):
+                raise ProtocolError("Private delivery required", 403)
+            if read:
+                return None
+            db.execute("UPDATE deliveries SET read_at=CURRENT_TIMESTAMP "
+                       "WHERE message_id=? AND recipient=?", (mid, user))
+        else:
+            if delivered:
+                return None
+            if not offered:
+                raise ProtocolError("Message not sent on this session", 403)
+            db.execute("UPDATE deliveries SET delivered_at=CURRENT_TIMESTAMP "
+                       "WHERE message_id=? AND recipient=?", (mid, user))
+    return author
 
 
 def history(db, user, msg):

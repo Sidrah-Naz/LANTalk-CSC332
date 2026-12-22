@@ -62,9 +62,14 @@ class Server(socketserver.ThreadingTCPServer):
 
 
 class Handler(socketserver.BaseRequestHandler):
-    def send(self, message):
+    def send(self, message, sequence=None):
         with self.send_lock:
+            # A commit racing login belongs to either replay or live routing.
+            if sequence is not None and sequence <= self.cutoff:
+                return
             send_message(self.request, message, sender="server")
+            if message["type"] == "MSG" and message["source"] != "history":
+                self.offered.add(message["message_id"])
 
     def error(self, code, detail):
         self.send(dict(type="ERROR", code=code, detail=detail))
@@ -72,6 +77,9 @@ class Handler(socketserver.BaseRequestHandler):
     def handle(self):
         self.send_lock = threading.Lock()
         self.username = None
+        self.cutoff = self.after = 0
+        self.inflight = set()
+        self.offered = set()
         try:
             self.request.settimeout(10)
             self.request.do_handshake()
@@ -105,7 +113,7 @@ class Handler(socketserver.BaseRequestHandler):
                     return
                 if kind == "PING":
                     self.send(ping_reply(msg))
-                elif kind in ("MSG", "GROUP_JOIN", "HISTORY", "DELIVERED"):
+                elif kind in ("MSG", "GROUP_JOIN", "HISTORY", "DELIVERED", "READ", "TYPING"):
                     try:
                         self.chat_request(db, msg)
                     except ProtocolError as exc:
@@ -124,12 +132,25 @@ class Handler(socketserver.BaseRequestHandler):
             if failures >= 5:
                 return
 
-    def route(self, user, event):
+    def replay(self, db):
+        # Bound outstanding replay frames so clients can send acknowledgements.
+        room = 16 - len(self.inflight)
+        if room and self.after < self.cutoff:
+            rows = chat.pending(db, self.username, self.after, self.cutoff, room)
+            for seq, mid, cid, sender, text, stamp in rows:
+                self.send(dict(type="MSG", source="offline", message_id=mid,
+                               conversation_id=cid, sender=sender, text=text, created_at=stamp))
+                self.inflight.add(mid)
+                self.after = seq
+            if len(rows) < room:
+                self.after = self.cutoff
+
+    def route(self, user, event, sequence=None):
         with self.server.lock:
             peer = self.server.sessions.get(user)
         if peer:
             try:
-                peer.send(event)
+                peer.send(event, sequence)
             except OSError:
                 logging.info("Peer disconnected during routing")
 
@@ -140,17 +161,30 @@ class Handler(socketserver.BaseRequestHandler):
         elif kind == "HISTORY":
             for item in chat.history(db, self.username, msg):
                 self.send(item)
-        elif kind == "DELIVERED":
-            author = chat.delivered(db, self.username, msg)
+        elif kind == "TYPING":
+            names = chat.private_names(db, msg["conversation_id"], self.username)
+            self.route(next(name for name in names if name != self.username), msg)
+        elif kind in ("DELIVERED", "READ"):
+            mid = msg["message_id"]
+            with self.send_lock:
+                offered = mid in self.offered
+            author = chat.receipt(db, self.username, msg, offered)
+            if kind == "DELIVERED":
+                with self.send_lock:
+                    self.offered.discard(mid)
             if author:
-                self.route(author, dict(msg, recipient=self.username))
+                event = dict(msg, recipient=self.username) if kind == "DELIVERED" else msg
+                self.route(author, event)
+            if kind == "DELIVERED" and msg["message_id"] in self.inflight:
+                self.inflight.remove(msg["message_id"])
+                self.replay(db)
         else:
-            ack, event, peers = chat.store(db, self.username, msg)
+            ack, event, peers, sequence = chat.store(db, self.username, msg)
             try:
                 self.send(ack)
             finally:
                 for peer in peers:
-                    self.route(peer, event)
+                    self.route(peer, event, sequence)
 
     def account_request(self, db, kind, user, password):
         if not accounts.valid_credentials(user, password):
@@ -170,10 +204,13 @@ class Handler(socketserver.BaseRequestHandler):
                         self.server.sessions[user] = self
                         logging.info("Login accepted, active=%d", len(self.server.sessions))
                 if self.username:
+                    self.cutoff = db.execute("SELECT coalesce(max(rowid),0) FROM messages").fetchone()[0]
                     self.request.settimeout(300)
                     send_message(self.request, dict(type="LOGIN_OK", session_id=self.session_id),
                                      sender="server")
-                    return True
+            if self.username:
+                self.replay(db)
+                return True
             self.error(403, "Already signed in")
         else:
             self.error(401, "Invalid credentials")

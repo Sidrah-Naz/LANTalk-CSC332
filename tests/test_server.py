@@ -305,7 +305,11 @@ def test_history_restart_and_paging(config):
         cid = a.private_id("second")
         sent = [a.message(cid, str(i)) for i in range(51)]
         assert [a.receive()["message_id"] for _ in sent] == sent
-        assert [b.receive()["message_id"] for _ in sent] == sent
+        received = [b.receive() for _ in sent]
+        assert [event["message_id"] for event in received] == sent
+        for event in received:
+            assert b.accept(event)
+        assert [a.receive()["message_id"] for _ in sent] == sent
     with running(config) as cfg, clients(cfg, *names, register=False) as (a, b):
         newest, more = page(b, cid)
         assert more and [m["message_id"] for m in newest] == sent[1:]
@@ -331,3 +335,145 @@ def test_spoof_and_relay_budget(live):
         assert a.receive()["type"] == "STORED"
         assert b.receive()["text"] == "accepted"
         assert [item["text"] for item in page(b, cid)[0]] == ["accepted"]
+
+
+def heartbeat(client):
+    nonce = client.ping()
+    assert client.receive() == dict(type="PONG", nonce=nonce)
+    assert client.probe is None
+
+
+def test_offline_window_restart(config):
+    names = ("writer", "absent", "outsider")
+    with running(config) as cfg:
+        with clients(cfg, *names) as (writer, absent, outsider):
+            for member in (writer, absent):
+                member.join("postbox")
+                assert member.receive()["type"] == "GROUP_JOINED"
+        with clients(cfg, "writer", register=False) as (writer,):
+            cid = writer.private_id("absent")
+            ids = [writer.message(cid, str(i)) for i in range(19)]
+            ids.append(writer.message("g:postbox", "group"))
+            assert [writer.receive()["message_id"] for _ in ids] == ids
+    with running(config) as cfg, clients(cfg, *names, register=False) as (writer, absent, outsider):
+        heartbeat(outsider)
+        # The last pending message is outside the initial replay window.
+        absent.send("DELIVERED", conversation_id="g:postbox", message_id=ids[-1])
+        for i, mid in enumerate(ids):
+            if i == 16:
+                assert absent.receive()["code"] == 403
+            msg = absent.receive()
+            assert msg["source"] == "offline" and msg["message_id"] == mid
+            assert absent.accept(msg)
+            receipt = writer.receive()
+            assert receipt["type"] == "DELIVERED" and receipt["message_id"] == mid
+        absent.read(msg)
+        assert absent.receive()["code"] == 403
+        heartbeat(absent)
+    with running(config) as cfg, clients(cfg, "absent", register=False) as (absent,):
+        heartbeat(absent)
+        assert len(page(absent, cid)[0]) == 19
+
+
+def test_lost_ack_and_history_merge(config):
+    from client.network import Client
+
+    with running(config) as cfg, clients(cfg, "orig", "rejoin") as (sender, receiver):
+        cid = sender.private_id("rejoin")
+        mid = sender.message(cid, "retry")
+        assert sender.receive()["type"] == "STORED"
+        event = receiver.receive()
+        # Simulate a display update followed by connection loss before DELIVERED.
+        inbox = {(receiver.username, cid, mid): event}
+        receiver.close()
+    with running(config) as cfg, closing(Client(cfg, inbox)) as receiver:
+        assert receiver.login("rejoin", PASSWORD)["type"] == "LOGIN_OK"
+        replay = receiver.receive()
+        assert replay["source"] == "offline" and replay["message_id"] == mid
+        assert not receiver.accept(replay)
+        heartbeat(receiver)
+        assert not receiver.accept(page(receiver, cid)[0][0])
+        assert len(inbox) == 1
+
+
+def test_receipt_permissions_and_retries(live):
+    with clients(live, "author", "reader", "forger") as (a, b, e):
+        cid = a.private_id("reader")
+        mid = a.message(cid, "open me")
+        assert a.receive()["type"] == "STORED"
+        msg = b.receive()
+        b.read(msg)
+        assert b.receive()["code"] == 403
+        assert b.accept(msg)
+        assert a.receive()["type"] == "DELIVERED"
+        for peer, forged in [(e, msg), (a, msg), (b, dict(msg, message_id="wrong")),
+                             (b, dict(msg, conversation_id="g:other"))]:
+            peer.read(forged)
+            assert peer.receive()["code"] == 403
+        b.read(msg)
+        assert a.receive() == dict(type="READ", conversation_id=cid, message_id=mid)
+        b.read(msg)
+        b.delivered(msg)
+        heartbeat(b)
+        heartbeat(a)
+        with closing(sqlite3.connect(live["database"])) as db:
+            delivered, read = db.execute(
+                "SELECT delivered_at,read_at FROM deliveries WHERE message_id=?", (mid,)).fetchone()
+            assert delivered and read >= delivered
+
+
+def test_typing_expiry_and_disconnect(live):
+    with clients(live, "typist", "watcher", "other") as (a, b, e):
+        cid = a.private_id("watcher")
+        e.typing(cid, True)
+        assert e.receive()["code"] == 400
+        for active in (True, False, True):
+            a.typing(cid, active)
+            assert b.receive()["type"] == "TYPING"
+            assert b.is_typing(cid) is active
+        time.sleep(1)
+        a.typing(cid, True)
+        assert b.receive()["active"]
+        a.close()
+        time.sleep(2.2)
+        assert b.is_typing(cid)
+        time.sleep(0.9)
+        assert not b.is_typing(cid)
+        heartbeat(e)
+        with clients(live, "typist", register=False) as (again,):
+            heartbeat(again)
+        with closing(sqlite3.connect(live["database"])) as db:
+            assert db.execute("SELECT count(*) FROM messages WHERE conversation_id=?",
+                              (cid,)).fetchone()[0] == 0
+
+
+def test_simultaneous_receipts(live):
+    with clients(live, "north", "south") as (a, b):
+        cid = a.private_id("south")
+
+        def exchange(client):
+            mid = client.message(cid, client.username)
+            seen = set()
+            for _ in range(4):
+                event = client.receive()
+                seen.add(event["type"])
+                if event["type"] == "MSG":
+                    assert client.accept(event)
+                    client.read(event)
+                else:
+                    assert event["message_id"] == mid
+            assert seen == {"MSG", "STORED", "DELIVERED", "READ"}
+
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(exchange, (a, b)))
+
+
+def test_probe_timeout(live):
+    with clients(live, "timeout_user") as (a,):
+        # Simulate a stalled receive loop. No PONG is processed by the deadline.
+        a.ping(timeout=0.15)
+        timer = a.probe[1]
+        timer.join(2)
+        assert a.username is None and a.sock.fileno() == -1
+        with clients(live, "timeout_user", register=False) as (again,):
+            heartbeat(again)

@@ -54,6 +54,8 @@ def initialize(path):
             );
             CREATE INDEX IF NOT EXISTS history_order
                 ON messages(conversation_id, created_at, id);
+            CREATE INDEX IF NOT EXISTS pending_by_user
+                ON deliveries(recipient, message_id) WHERE delivered_at IS NULL;
             COMMIT;
         """)
 

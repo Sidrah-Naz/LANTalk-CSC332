@@ -3,7 +3,9 @@ import queue
 import ssl
 import threading
 
+from client import presence
 from client.network import Client
+from client.transfers import Transfers
 from shared.protocol import ProtocolError
 
 
@@ -12,7 +14,7 @@ class Session:
         self.events = queue.Queue()
         self.commands = queue.Queue()
         self.stopped = threading.Event()
-        self.client = None
+        self.client = self.transfers = None
         self._credentials = [username, password]
         threading.Thread(target=self.run, args=(config, register),
                          daemon=True).start()
@@ -34,9 +36,15 @@ class Session:
             if result["type"] == "LOGIN_OK":
                 result["tls"] = client.sock.version()
                 result["peer"] = client.sock.getpeername()[:2]
+                self.transfers = Transfers(client, config.get("downloads"))
             self.events.put(result)
             if result["type"] != "LOGIN_OK":
                 return
+            # Start after LOGIN_OK is queued, since the window needs its contact list first.
+            # Use the verified TLS peer, never an address taken from UDP.
+            threading.Thread(target=presence.run, daemon=True, args=(
+                (result["peer"][0], config["udp_port"]), result["session_id"],
+                self.events.put, self.stopped)).start()
             threading.Thread(target=self.listen, daemon=True).start()
             while True:
                 method, args = self.commands.get()
@@ -63,11 +71,16 @@ class Session:
                 event = self.client.receive()
                 if event["type"] == "MSG":
                     self.client.accept(event)
-                self.events.put(event)
+                if "transfer_id" in event:
+                    self.transfers.handle(event)
+                else:
+                    self.events.put(event)
         except (OSError, EOFError, ValueError):
             self.notify("Connection closed. Sign in again to reconnect.")
             self.stop()
 
     def stop(self):
         self.stopped.set()
+        if self.transfers:
+            self.transfers.close()
         self.submit("stop")

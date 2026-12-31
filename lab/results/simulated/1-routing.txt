@@ -1,0 +1,72 @@
+Environment: simulated, 6.8.0-155-generic, 2026-12-31T12:32:56+00:00
+
+[r1] $ ip -br -4 address
+lo               UNKNOWN        127.0.0.1/8 
+lanb@if2         UP             10.1.99.1/27 
+lana@if2         UP             10.1.99.33/28 
+
+[r1] $ ip route
+10.1.99.0/27 dev lanb proto kernel scope link src 10.1.99.1 
+10.1.99.32/28 dev lana proto kernel scope link src 10.1.99.33 
+
+[server] $ ip -br -4 address
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if3         UP             10.1.99.34/28 
+
+[server] $ ip route
+default via 10.1.99.33 dev eth0 
+10.1.99.32/28 dev eth0 proto kernel scope link src 10.1.99.34 
+
+[a] $ ip -br -4 address
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if4         UP             10.1.99.35/28 
+
+[a] $ ip route
+10.1.99.0/27 via 10.1.99.33 dev eth0 
+10.1.99.32/28 dev eth0 proto kernel scope link src 10.1.99.35 
+
+[b] $ ip -br -4 address
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if2         UP             10.1.99.2/27 
+
+[b] $ ip route
+default via 10.1.99.1 dev eth0 
+10.1.99.0/27 dev eth0 proto kernel scope link src 10.1.99.2 
+
+[r1] $ sysctl net.ipv4.ip_forward
+net.ipv4.ip_forward = 1
+
+[b] $ traceroute -n 10.1.99.34
+traceroute to 10.1.99.34 (10.1.99.34), 30 hops max, 60 byte packets
+ 1  10.1.99.1  0.952 ms  0.206 ms  0.117 ms
+ 2  10.1.99.34  0.930 ms  0.167 ms  0.143 ms
+
+[a] $ traceroute -n 10.1.99.2
+traceroute to 10.1.99.2 (10.1.99.2), 30 hops max, 60 byte packets
+ 1  10.1.99.33  14.668 ms  0.631 ms  0.150 ms
+ 2  10.1.99.2  0.958 ms  0.149 ms  0.091 ms
+
+== TTL is one lower after crossing R1 ==
+
+[b] $ ping -c 2 10.1.99.34
+PING 10.1.99.34 (10.1.99.34) 56(84) bytes of data.
+64 bytes from 10.1.99.34: icmp_seq=1 ttl=63 time=1.38 ms
+64 bytes from 10.1.99.34: icmp_seq=2 ttl=63 time=0.687 ms
+
+--- 10.1.99.34 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1003ms
+rtt min/avg/max/mdev = 0.687/1.031/1.376/0.344 ms
+
+[a] $ ping -c 2 10.1.99.34
+PING 10.1.99.34 (10.1.99.34) 56(84) bytes of data.
+64 bytes from 10.1.99.34: icmp_seq=1 ttl=64 time=0.681 ms
+64 bytes from 10.1.99.34: icmp_seq=2 ttl=64 time=0.487 ms
+
+--- 10.1.99.34 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1003ms
+rtt min/avg/max/mdev = 0.487/0.584/0.681/0.097 ms
+
+[r1] $ ip neigh
+10.1.99.2 dev lanb lladdr 02:00:00:00:00:02 REACHABLE 
+10.1.99.34 dev lana lladdr 62:06:f2:c1:96:ff REACHABLE 
+10.1.99.35 dev lana lladdr 0a:55:e8:b7:10:ce DELAY 

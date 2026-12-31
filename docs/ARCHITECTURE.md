@@ -1,4 +1,4 @@
-# TLS chat architecture
+# LANTalk architecture
 
 ```mermaid
 flowchart LR
@@ -10,6 +10,11 @@ flowchart LR
   H --> A[accounts and chat]
   A --> D[(SQLite WAL)]
   H -->|route via session registry| P[Peer handler]
+  H --> F[file relay rules]
+  T -->|Find server| U[UDP discovery]
+  U <-->|DISCOVER and ANNOUNCE| R[Responder on server or R1]
+  C2[Presence thread] <-->|HEARTBEAT and ONLINE_LIST| R
+  C2 --> Q
 ```
 
 ## Connection lifecycle
@@ -31,6 +36,17 @@ The server terminates TLS and can read messages. SQLite stores chat text in plai
 3. The per-server chat_writer lock serializes store and receipt transactions, including BEGIN IMMEDIATE, without holding the lock over network writes. Group joins and account writes still rely on SQLite. A separate registry lock guards online sessions. Each handler serializes outgoing frames.
 4. A successful commit precedes STORED and routing. Client.accept merges live and replay copies and acknowledges them. Private READ follows opening a non-history message. Group status reflects at least one acknowledgement. See [replay rules](protocol.md#reconnection-and-receipts).
 5. Only Tk touches widgets. Desktop.render sorts by timestamp and ID, appends when existing IDs form a prefix, and rebuilds on a changed prefix or conversation. Receipt-only changes update labels without scrolling. Earlier pages move to the top. Live inserts can interleave with history.
+
+## Discovery, presence and file threads
+
+| Thread | Side | Job |
+|---|---|---|
+| Responder.run | Server and R1 | Answer DISCOVER. On the server also answer HEARTBEAT |
+| discover | Client | Search without freezing Tk, then queue the result |
+| presence.run | Client | Heartbeat every five seconds and queue each list |
+| Transfer.run | Client | One per file. Reads or writes the disk and takes messages from its inbox |
+
+Chat and files share one TLS connection. FairLock serves waiting threads in order, so a chat frame waits for at most one file chunk from the same process. SafeSSLSocket stops a reader and a writer from entering the TLS code at the same time. limit_buffers caps socket buffers at 128 KiB so little file data queues ahead of chat. The server stores no file data. Server.lock guards the sessions and the relay state and is released before any send. See [the walkthrough](LAN_FEATURES.md).
 
 ## Review boundary
 

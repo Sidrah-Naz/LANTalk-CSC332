@@ -1,0 +1,48 @@
+--- 2026-12-31T12:15:58+00:00 end of previous condition
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- 2026-12-31T12:15:59+00:00 start of cap 5
+qdisc tbf 8006: root refcnt 3 rate 5Mbit burst 16Kb lat 78.6ms 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- 2026-12-31T12:21:18+00:00 end of previous condition
+qdisc tbf 8006: root refcnt 3 rate 5Mbit burst 16Kb lat 78.6ms 
+ Sent 45112333 bytes 34816 pkt (dropped 70, overlimits 86520 requeues 0) 
+ backlog 0b 0p requeues 0
+--- 2026-12-31T12:21:19+00:00 start of loss 0
+qdisc netem 8007: root refcnt 3 limit 1000
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- 2026-12-31T12:24:00+00:00 end of previous condition
+qdisc netem 8007: root refcnt 3 limit 1000
+ Sent 582003 bytes 3816 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- 2026-12-31T12:24:00+00:00 start of loss 5
+qdisc netem 8008: root refcnt 3 limit 1000 loss 5%
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- 2026-12-31T12:26:44+00:00 end of previous condition
+qdisc netem 8008: root refcnt 3 limit 1000 loss 5%
+ Sent 562549 bytes 3521 pkt (dropped 195, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- 2026-12-31T12:26:45+00:00 start of loss 10
+qdisc netem 8009: root refcnt 3 limit 1000 loss 10%
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- 2026-12-31T12:29:27+00:00 end of previous condition
+qdisc netem 8009: root refcnt 3 limit 1000 loss 10%
+ Sent 540273 bytes 3181 pkt (dropped 385, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- 2026-12-31T12:29:27+00:00 start of delay 50
+qdisc netem 800a: root refcnt 3 limit 1000 delay 50ms
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- 2026-12-31T12:32:08+00:00 end of previous condition
+qdisc netem 800a: root refcnt 3 limit 1000 delay 50ms
+ Sent 522735 bytes 2918 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- 2026-12-31T12:32:08+00:00 start of clear 
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0

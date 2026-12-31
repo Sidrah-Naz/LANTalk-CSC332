@@ -6,11 +6,13 @@ import queue
 import re
 import secrets
 import sys
+import threading
 import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
 from client.desktop_session import Session
+from client.discovery import discover
 from shared.tls import load_config
 
 BLUE, NAVY, WHITE = "#1959d2", "#102342", "#ffffff"
@@ -76,6 +78,7 @@ class Desktop:
         root.minsize(740, 620)
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.session = self.user = None
+        self.found = queue.Queue()
         self.auth()
         self.timer = root.after(30, self.poll)
 
@@ -146,7 +149,29 @@ class Desktop:
         self.submit.pack(fill="x")
         button(box, "Back to sign in" if register else "Create an account",
                lambda: self.auth(not register), WHITE, BLUE).pack(pady=(4, 0))
+        self.find_btn = button(box, "Find server", self.find_server, WHITE, BLUE)
+        self.find_btn.pack()
         self.name.focus_set()
+
+    def find_server(self):
+        self.find_btn.config(state="disabled")
+        self.notice.config(fg=BLUE, text="Looking for a server…")
+        config = self.config.copy()
+        threading.Thread(target=lambda: self.found.put(discover(config)), daemon=True).start()
+
+    def show_found(self, reply):
+        if self.session:
+            return
+        self.find_btn.config(state="normal")
+        if reply is None:
+            self.notice.config(fg=RED, text="No server answered. Type its address.")
+            return
+        self.config.update(server_address=reply["server_address"], tcp_port=reply["tcp_port"],
+                           udp_port=reply["udp_port"])
+        for field, value in ((self.host, reply["server_address"]), (self.port, reply["tcp_port"])):
+            field.delete(0, "end")
+            field.insert(0, value)
+        self.notice.config(fg=BLUE, text="Server found. Sign in to continue.")
 
     def authenticate(self):
         if self.session:
@@ -206,6 +231,13 @@ class Desktop:
         button(tools, "Join or create group", lambda: self.start(True), PALE, BLUE).pack(fill="x")
         self.extensions = tk.Frame(side, bg=WHITE)
         self.extensions.pack(side="bottom", fill="x")
+        label(self.extensions, "ONLINE", 9, MUTED, "bold").pack(anchor="w", padx=12)
+        self.contacts = tk.Listbox(self.extensions, bg=WHITE, fg=NAVY, font=(FONT, 11), bd=0, height=5,
+                                   highlightthickness=0, activestyle="none", exportselection=False)
+        self.contacts.pack(fill="x", padx=12, pady=(4, 12))
+        self.contacts.bind("<<ListboxSelect>>", self.open_contact)
+        self.online = []
+        self.contacts.insert("end", "  Checking…")
         self.lists = {}
         self.list_ids = {}
         self.side_state = None
@@ -236,6 +268,9 @@ class Desktop:
         composer.pack(side="bottom", fill="x")
         self.file_controls = tk.Frame(composer, bg=WHITE)
         self.file_controls.pack(side="bottom", fill="x")
+        self.file_btn = button(self.file_controls, "Send file", self.choose_file, PALE, BLUE)
+        self.file_btn.pack(side="bottom", anchor="w", pady=(6, 0))
+        self.file_rows = {}
         self.notice = label(composer, "Choose a chat to start writing.", 9, MUTED, wraplength=400)
         self.notice.pack(anchor="w")
         self.send_btn = button(composer, "Send  →", self.send)
@@ -262,6 +297,72 @@ class Desktop:
               11, MUTED).pack()
         for seq in ("<Button-4>", "<Button-5>", "<MouseWheel>"):
             self.root.bind(seq, self.wheel)
+
+    def show_contacts(self, names):
+        self.online = [n for n in names or [] if n != self.user]
+        self.contacts.delete(0, "end")
+        for name in self.online:
+            self.contacts.insert("end", "  ● " + name)
+        if not self.online:
+            self.contacts.insert("end", "  Unavailable" if names is None else "  Nobody else yet")
+
+    def open_contact(self, _):
+        picked = self.contacts.curselection()
+        self.contacts.selection_clear(0, "end")
+        if picked and picked[0] < len(self.online) and self.session.client.username:
+            self.select(self.session.client.private_id(self.online[picked[0]]))
+
+    def choose_file(self):
+        session, cid = self.session, self.current
+        path = filedialog.askopenfilename(parent=self.root)
+        if path and session is self.session:
+            session.transfers.offer(path, self.display_name(cid))
+
+    def refresh_files(self):
+        """Poll transfer progress. Queuing an event per chunk would delay chat events."""
+        transfers = self.session.transfers
+        private = bool(self.current and self.current.startswith("p:"))
+        self.file_btn.config(state="normal" if private and not transfers.busy else "disabled")
+        for tid, item in list(transfers.items.items()):
+            if tid not in self.file_rows:
+                for old in [t for t in self.file_rows if transfers.items[t].ended]:
+                    self.close_row(old)
+                self.file_rows[tid] = self.file_row()
+            row, text, bar, buttons, shown = self.file_rows[tid]
+            state, detail = item.state, item.detail
+            percent = 100 if not item.size and state in ("saved", "verified") else 100 * item.done // max(item.size, 1)
+            bar.config(value=percent)
+            arrow = "From" if item.incoming else "To"
+            text.config(wraplength=max(220, row.winfo_width() - 170),
+                        text=f"{arrow} {item.peer}: {item.name}  ·  {item.size:,} bytes  ·  {percent}%\n"
+                             f"{state.capitalize()}{'. ' + detail if detail else ''}")
+            if state == shown:
+                continue
+            self.file_rows[tid][4] = state
+            for child in buttons.winfo_children():
+                child.destroy()
+            if item.ended:
+                button(buttons, "Close", lambda t=tid: self.close_row(t), PALE, BLUE).pack()
+            elif state == "offered":
+                button(buttons, "Accept", lambda t=tid: transfers.tell(t, "ACCEPT")).pack(side="left")
+                button(buttons, "Decline", lambda t=tid: transfers.tell(t, "DECLINE"), PALE, BLUE).pack(side="left", padx=4)
+            else:
+                button(buttons, "Cancel", lambda t=tid: transfers.tell(t, "CANCEL"), PALE, BLUE).pack()
+
+    def file_row(self):
+        row = tk.Frame(self.file_controls, bg=WHITE)
+        row.pack(fill="x", pady=3)
+        buttons = tk.Frame(row, bg=WHITE)
+        buttons.pack(side="right", padx=(8, 0))
+        text = label(row, "", 9, NAVY, wraplength=330, justify="left")
+        text.pack(anchor="w")
+        bar = ttk.Progressbar(row, maximum=100)
+        bar.pack(fill="x")
+        return [row, text, bar, buttons, None]
+
+    def close_row(self, tid):
+        self.file_rows.pop(tid)[0].destroy()
+        del self.session.transfers.items[tid]
 
     def toggle_details(self):
         if self.diagnostics.winfo_manager():
@@ -466,6 +567,8 @@ class Desktop:
                 self.loading = None
                 if self.deferred:
                     self.history(first=True)
+        elif kind in ("ONLINE_LIST", "PRESENCE_LOST"):
+            self.show_contacts(event.get("users"))
         elif kind == "GROUP_JOINED":
             self.select(event["conversation_id"])
         elif kind == "HISTORY_END":
@@ -504,6 +607,8 @@ class Desktop:
 
     def poll(self):
         try:
+            if not self.found.empty():
+                self.show_found(self.found.get())
             for _ in range(40):
                 if not self.session:
                     break
@@ -515,6 +620,7 @@ class Desktop:
             if self.user:
                 if self.dirty:
                     self.render()
+                self.refresh_files()
                 if time.monotonic() >= self.next_ping:
                     self.session.submit("ping")
                     self.next_ping = time.monotonic() + 60

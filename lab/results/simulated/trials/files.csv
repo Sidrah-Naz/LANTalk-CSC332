@@ -1,0 +1,4 @@
+condition,run,bytes,start_s,end_s,verified_mib_s,result
+cap5+file,1,10485760,5.000756,29.292200,0.4117,verified
+cap5+file,2,10485760,5.001187,28.665069,0.4226,verified
+cap5+file,3,10485760,5.002824,28.705982,0.4219,verified

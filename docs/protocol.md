@@ -1,11 +1,11 @@
 # LANTalk wire contract
 
-The shared codec validates structure and direction. The server applies authentication and authorization after decoding. UDP and FILE_* have schemas only.
+The shared codec validates structure and direction. The server applies authentication and authorization after decoding. server/discovery.py, client/discovery.py and client/presence.py use the UDP messages. server/files.py and client/transfers.py use FILE_*.
 
 Use send_message and receive_message with sender="client" or sender="server"
 for the origin of each frame. Set the expected origin from the connection.
 For UDP, encode_message and decode_message take transport="udp" and the
-same sender argument (use server for R1 announcements). No UDP I/O is included.
+same sender argument (use server for R1 announcements).
 Use smaller datagrams within the actual transport limit.
 
 Both paths use the same schemas. Strict UTF-8 decoding precedes JSON parsing
@@ -88,7 +88,7 @@ Example bodies (prefix omitted)
     {"type":"MSG","conversation_id":"p:Ali:Mira","message_id":"m1","text":"سلام"}
     {"type":"STORED","conversation_id":"p:Ali:Mira","message_id":"m1","created_at":"2026-12-01T12:00:00+00:00"}
 
-## Fatimah's integration boundary
+## Discovery, presence and files
 
 UDP carries one unprefixed UTF-8 JSON object per datagram. Treat discovery
 as a hint only. Never replace the configured TLS trust or name with a hint.
@@ -101,7 +101,11 @@ as a hint only. Never replace the configured TLS trust or name with a hint.
 | ONLINE_LIST | users (array of usernames) | Server snapshot replaces prior list, expire after three misses |
 
 Session ID is a public correlation label. Never authorize operations with
-it alone. Review spoofing protection before implementing presence.
+it alone. The server accepts a heartbeat only from the address of that session's
+TLS connection, so NAT must not sit between a client and the server. The client
+connects its UDP socket to the verified TLS peer and ignores other sources.
+Neither check stops someone who can forge packets on the LAN. The worst result
+is a wrong contact list, because sign-in, chat and files use TLS.
 
 Relay over the same TLS stream. Each row requires transfer_id plus the
 fields below. Sender waits for explicit acceptance before sending chunks.
@@ -120,6 +124,17 @@ receiver must still enforce platform-specific safe storage. Reject unsafe filena
 24,576 bytes (32,768 Base64 characters). Check the entire serialized frame
 including metadata. On failure discard temporary data and report ERROR
 with optional transfer_id for transfer errors only.
+
+The server enforces these rules in server/files.py:
+
+- States run offered, active, sent. Only the receiver sends FILE_ACCEPT and
+  FILE_OK. Only the sender sends FILE_DATA and FILE_END.
+- A wrong state, index or size ends the transfer with ERROR 400 to both users.
+- Offers over 100 MiB return 413. An offline recipient returns 400. An offer
+  returns 403 if either user is already in a transfer.
+- A transfer belongs to two connections, not two names. A disconnect ends it.
+- ERROR with a transfer_id cancels that transfer and keeps the connection open.
+  Late frames for an ended transfer are ignored. An ID works once.
 
 ## Chat integration
 

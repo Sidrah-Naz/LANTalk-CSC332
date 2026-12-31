@@ -1,0 +1,2 @@
+simulated: client B to server through R1: to server 403.1 Mbit/s, from server 391.3 Mbit/s
+simulated: client A to server on the same LAN: to server 463.9 Mbit/s, from server 433.5 Mbit/s

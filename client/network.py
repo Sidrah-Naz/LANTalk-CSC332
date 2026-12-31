@@ -4,6 +4,7 @@ import socket
 import threading
 import time
 
+from shared.fairlock import FairLock
 from shared.protocol import TYPING_SECONDS, ProtocolError, receive_message, send_message
 from shared.tls import connect_tls
 
@@ -16,7 +17,7 @@ class Client:
         self.probe = None
         self.last_rtt_ms = None
         self.sock = connect_tls(config)
-        self.lock = threading.Lock()
+        self.lock = FairLock()
         self.username = self.session_id = None
 
     def send(self, kind, **fields):

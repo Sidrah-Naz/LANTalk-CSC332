@@ -64,3 +64,4 @@ credentials.*
 tokens.*
 *.token
 secrets/
+downloads/

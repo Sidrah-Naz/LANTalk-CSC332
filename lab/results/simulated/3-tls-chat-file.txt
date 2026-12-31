@@ -1,0 +1,24 @@
+
+== Right server accepted, wrong identities rejected ==
+PASS  laptop-b.json    accepted: TLSv1.3 TLS_AES_256_GCM_SHA384
+PASS  wrong-ca.json    rejected: unable to get local issuer certificate
+PASS  wrong-name.json  rejected: Hostname mismatch, certificate is not valid for 'other.lab'.
+
+== Chat and file session ==
+12:33:10.074713 UTC  TCP connection, TLS handshake and sign-in start
+12:33:18.853486 UTC  Signed in
+12:33:18.861423 UTC  Message 1 sent (128 characters)
+12:33:18.939850 UTC  Message 1 delivered
+12:33:19.941600 UTC  Message 2 sent (128 characters)
+12:33:19.976700 UTC  Message 2 delivered
+12:33:20.978463 UTC  File offer sent (200000 bytes)
+12:33:21.144785 UTC  File verified
+12:33:22.152513 UTC  Signed out, TCP connection closes
+
+== The same first SYN on both sides of R1: MAC addresses and TTL change, IP addresses do not ==
+[lanb]
+12:33:08.844791 02:00:00:00:00:02 > fa:a5:cb:58:22:4f, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 19004, offset 0, flags [DF], proto TCP (6), length 60)
+    10.1.99.2.47664 > 10.1.99.34.5050: Flags [S], cksum 0x67aa (correct), seq 1269924269, win 64240, options [mss 1460,sackOK,TS val 1071591446 ecr 0,nop,wscale 7], length 0
+[lana]
+12:33:08.845532 96:01:b4:b4:9e:7d > 62:06:f2:c1:96:ff, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 19004, offset 0, flags [DF], proto TCP (6), length 60)
+    10.1.99.2.47664 > 10.1.99.34.5050: Flags [S], cksum 0x67aa (correct), seq 1269924269, win 64240, options [mss 1460,sackOK,TS val 1071591446 ecr 0,nop,wscale 7], length 0

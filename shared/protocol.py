@@ -7,6 +7,7 @@ import re
 from .framing import MAX_BODY, FrameLengthError, receive_frame, send_frame
 
 MAX_CHUNK = 24 * 1024
+MAX_FILE = 100 * 1024 * 1024
 TYPING_SECONDS = 3
 
 

@@ -6,20 +6,20 @@ Scope covers the submitted Appendices A+B and the Fall 2026 handout, sections 3�
 |---|---|---|---|---|
 | R1 socket protocol, framing, state | S | shared/framing.py, shared/protocol.py | test_framing.py, test_protocol.py, [contract](protocol.md) | Verified TCP. Final state diagrams due in report |
 | R2 concurrency, 20 clients | S | server/main.py, client/network.py | test_twenty_live_sessions, load.csv | Verified loopback. Intermittent disconnects remain |
-| R2 UDP, loss and delay | F | UDP schemas only | No impairment runs | Pending discovery and routed lab |
-| R3 VLSM, forwarding, DHCP/NAT | F | config/example.json and planned R1 | No tables or traceroute yet | Pending three hosts on two subnets |
+| R2 UDP, loss and delay | F | server/discovery.py, client/discovery.py, client/presence.py | test_discovery.py, test_presence.py | Verified on Linux loopback, including a lost reply. Loss and delay measured [in simulation](../lab/results/simulated/README.md) only. Routed lab runs pending |
+| R3 VLSM, forwarding, DHCP/NAT | F | [lab/](../lab/README.md) scripts | [Simulated output](../lab/results/simulated/README.md) from one cloud Ubuntu machine. No real lab output yet | Pending three hosts on two subnets |
 | R4 link and physical | F | Lab interfaces | No Ethernet or speed evidence | Pending ARP, MAC changes and medium comparison |
-| R5 Wireshark | B | TLS server and client | Local replay.pcapng | Partial. Annotate handshake, teardown, TTL, sequences, windows and app correlation. Capture UDP recovery |
+| R5 Wireshark | B | TLS server and client | Local replay.pcapng. [Simulated routed, DHCP, NAT and discovery captures](../lab/results/simulated/README.md) | Partial. Annotate handshake, teardown, TTL, sequences, windows and app correlation. Capture UDP recovery |
 | R6 load and feedback | S | experiments/load.py, feedback.py, report.py | [Results](../experiments/README.md) | Verified three repeats per condition on loopback. Retain failed attempts |
-| R6 transfer contention | F | Relay and router pending | No shared-stream run | Pending capped-link trials |
+| R6 transfer contention | F | server/files.py, client/transfers.py, shared/fairlock.py | [Simulated runs](../experiments/simulated-network/README.md), 5 Mbit/s, three each. Mean chat delay 2.9 ms with no file, 470 ms with 128 KiB buffers, 1,383 ms with default buffers. A [second simulated set](../lab/results/simulated/README.md) ran on a slower emulated machine, so its times are higher | Measured in simulation only. Real lab not run |
 | R7 accounts and TLS extension | S | server/accounts.py, shared/tls.py | test_trust_and_name, test_access, TLS capture | Verified localhost. Routed SAN and rejection evidence due |
 | R7 input and access checks | S | shared/protocol.py, server/chat.py | test_bad_frames_isolated, test_group_permissions, test_receipt_permissions_and_retries | Verified. Report threats including impersonation, forged receipts and resource exhaustion |
 | R8 engineering | B | README, requirements.txt, config, tests, server logging | pip check, pytest, Git history | Partial. Second laptop setup and both authors needed |
 | P2 private and group messages | S | server/chat.py, client/network.py | test_private_chat, test_group_permissions | Verified, open membership |
 | P2 history, replay and deduplication | S | server/chat.py, client/network.py | test_history_restart_and_paging, test_offline_window_restart, test_lost_ack_and_history_merge | Verified. Inbox cache is volatile |
 | P2 desktop and typing/READ extension | S | client/gui.py, desktop_session.py | test_desktop.py, feedback.csv | Verified in test windows. Personal desktop launch confirmation pending |
-| P2 discovery and live contacts | F | shared/protocol.py only | Schema tests only | Pending UDP I/O and contact UI |
-| P2 file transfer | F | FILE schemas only | No relay or digest test | Pending acceptance, progress and integrity |
+| P2 discovery and live contacts | F | server/discovery.py, client/discovery.py, client/presence.py, client/gui.py | test_discovery.py, test_presence.py, test_desktop_files.py | Verified on Linux loopback. Contacts also seen on one Windows laptop. Broadcast across R1 pending |
+| P2 file transfer | F | server/files.py, client/transfers.py, client/gui.py | test_files.py, test_desktop_files.py | Verified on Linux loopback, and on one Windows laptop with small files only. Two-laptop run pending |
 | Week 10 proposal | B | Submitted externally per team | Appendices A+B | Confirm instructor repository access |
 | Week 12 review | B | Git log, Appendix C | Ten local commits before audit, nine on remote at inspection, no F author observed | Pending 15+ combined meaningful commits from both, one-page note with screenshot, counts and 3–5 minute two-machine recording |
 | Week 14 submission | B | Handout sections 6–9 | No final package verified | Pending report, ZIP, slides, demo and private peer forms |
@@ -39,7 +39,7 @@ Scope covers the submitted Appendices A+B and the Fall 2026 handout, sections 3�
 
 ## AI assistance record
 
-Sidrah used OpenAI coding assistance for environment setup, implementation support, debugging, tests, experiment scripts, profiling, Tk interface refinement and documentation. Checks include real TLS sessions, automated regressions, raw CSV validation and packet inspection. This record does not establish independent authorship or instructor approval. Section 11 limits assistance to explanations, debugging and small snippets. Confirm any broader use with the instructor, document each use and human verification in the final report, and record Fatimah’s own declaration separately.
+Sidrah used OpenAI coding assistance for environment setup, implementation support, debugging, tests, experiment scripts, profiling, Tk interface refinement and documentation. Checks include real TLS sessions, automated regressions, raw CSV validation and packet inspection. This record does not establish independent authorship or instructor approval. Section 11 limits assistance to explanations, debugging and small snippets. Confirm any broader use with the instructor, document each use and human verification in the final report, and record Fatimah’s own declaration separately. Her record is in [AI_DECLARATION_FATIMAH.md](AI_DECLARATION_FATIMAH.md).
 
 ## Stage 8A check
 

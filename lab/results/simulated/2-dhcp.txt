@@ -1,0 +1,24 @@
+udhcpc: started, v1.36.1
+udhcpc: broadcasting discover
+udhcpc: broadcasting select for 10.1.99.2, server 10.1.99.1
+udhcpc: lease of 10.1.99.2 obtained from 10.1.99.1, lease time 3600
+    0.0.0.0.68 > 255.255.255.255.67: BOOTP/DHCP, Request from 02:00:00:00:00:02, length 300, xid 0x46fde61b, Flags [none]
+	    DHCP-Message (53), length 1: Discover
+	      Subnet-Mask (1), Default-Gateway (3), Domain-Name-Server (6), Hostname (12)
+    10.1.99.1.67 > 10.1.99.2.68: BOOTP/DHCP, Reply, length 300, xid 0x46fde61b, Flags [none]
+	  Your-IP 10.1.99.2
+	    DHCP-Message (53), length 1: Offer
+	    Subnet-Mask (1), length 4: 255.255.255.224
+	    Default-Gateway (3), length 4: 10.1.99.1
+    0.0.0.0.68 > 255.255.255.255.67: BOOTP/DHCP, Request from 02:00:00:00:00:02, length 300, xid 0x46fde61b, Flags [none]
+	    DHCP-Message (53), length 1: Request
+	      Subnet-Mask (1), Default-Gateway (3), Domain-Name-Server (6), Hostname (12)
+    10.1.99.1.67 > 10.1.99.2.68: BOOTP/DHCP, Reply, length 300, xid 0x46fde61b, Flags [none]
+	  Your-IP 10.1.99.2
+	    DHCP-Message (53), length 1: ACK
+	    Subnet-Mask (1), length 4: 255.255.255.224
+	    Default-Gateway (3), length 4: 10.1.99.1
+dnsmasq-dhcp[5263]: 1191044635 DHCPDISCOVER(lanb) 02:00:00:00:00:02 
+dnsmasq-dhcp[5263]: 1191044635 DHCPOFFER(lanb) 10.1.99.2 02:00:00:00:00:02 
+dnsmasq-dhcp[5263]: 1191044635 DHCPREQUEST(lanb) 10.1.99.2 02:00:00:00:00:02 
+dnsmasq-dhcp[5263]: 1191044635 DHCPACK(lanb) 10.1.99.2 02:00:00:00:00:02 

@@ -1,5 +1,7 @@
 # Fatimah’s integration handover
 
+Status: steps 1 to 4 are implemented and tested on Linux loopback. See [the walkthrough](LAN_FEATURES.md). Step 5 still needs the two-laptop lab. The text below is the original handover.
+
 Use [main](https://github.com/Sidrah-Naz/LANTalk-CSC332) and read [the audit](REQUIREMENTS_MATRIX.md), [architecture](ARCHITECTURE.md), [wire contract](protocol.md), [ownership](work-plan.md) and [experiment method](../experiments/README.md). Obtain the submitted proposal and instructor handout separately. Sidrah’s chat path is operational. UDP and file schemas exist, but their transports, workflows and UI remain yours.
 
 ## Establish a working baseline

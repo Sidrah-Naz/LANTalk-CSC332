@@ -1,0 +1,1 @@
+{'type': 'ANNOUNCE', 'nonce': '844207cb4f2cf809', 'server_address': '10.1.9.34', 'tcp_port': 5050, 'udp_port': 5051}

@@ -1,0 +1,52 @@
+
+== Uplink off: the outside host is unreachable, LANTalk's server is not ==
+
+[b] $ ping -c 1 -W 1 198.51.100.1
+PING 198.51.100.1 (198.51.100.1) 56(84) bytes of data.
+From 10.1.99.1 icmp_seq=1 Destination Net Unreachable
+
+--- 198.51.100.1 ping statistics ---
+1 packets transmitted, 0 received, +1 errors, 100% packet loss, time 0ms
+
+
+[b] $ ping -c 1 -W 1 10.1.99.34
+PING 10.1.99.34 (10.1.99.34) 56(84) bytes of data.
+64 bytes from 10.1.99.34: icmp_seq=1 ttl=63 time=0.771 ms
+
+--- 10.1.99.34 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.771/0.771/0.771/0.000 ms
+
+== Uplink on, masquerading only there ==
+
+[b] $ ping -c 3 198.51.100.1
+PING 198.51.100.1 (198.51.100.1) 56(84) bytes of data.
+64 bytes from 198.51.100.1: icmp_seq=1 ttl=63 time=4.83 ms
+64 bytes from 198.51.100.1: icmp_seq=2 ttl=63 time=0.933 ms
+64 bytes from 198.51.100.1: icmp_seq=3 ttl=63 time=0.839 ms
+
+--- 198.51.100.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2004ms
+rtt min/avg/max/mdev = 0.839/2.199/4.826/1.857 ms
+table ip lantalk_nat {
+	chain postrouting {
+		type nat hook postrouting priority srcnat; policy accept;
+		ip saddr 10.1.99.0/24 oifname "wan" counter packets 1 bytes 84 masquerade
+	}
+}
+[lanb] source address of the same pings
+12:33:34.239974 IP 10.1.99.2 > 198.51.100.1: ICMP echo request, id 5518, seq 1, length 64
+12:33:34.244541 IP 198.51.100.1 > 10.1.99.2: ICMP echo reply, id 5518, seq 1, length 64
+12:33:35.241991 IP 10.1.99.2 > 198.51.100.1: ICMP echo request, id 5518, seq 2, length 64
+12:33:35.242696 IP 198.51.100.1 > 10.1.99.2: ICMP echo reply, id 5518, seq 2, length 64
+12:33:36.244034 IP 10.1.99.2 > 198.51.100.1: ICMP echo request, id 5518, seq 3, length 64
+12:33:36.244673 IP 198.51.100.1 > 10.1.99.2: ICMP echo reply, id 5518, seq 3, length 64
+[wan] source address of the same pings
+12:33:34.243876 IP 198.51.100.2 > 198.51.100.1: ICMP echo request, id 5518, seq 1, length 64
+12:33:34.244021 IP 198.51.100.1 > 198.51.100.2: ICMP echo reply, id 5518, seq 1, length 64
+12:33:35.242504 IP 198.51.100.2 > 198.51.100.1: ICMP echo request, id 5518, seq 2, length 64
+12:33:35.242649 IP 198.51.100.1 > 198.51.100.2: ICMP echo reply, id 5518, seq 2, length 64
+12:33:36.244456 IP 198.51.100.2 > 198.51.100.1: ICMP echo request, id 5518, seq 3, length 64
+12:33:36.244587 IP 198.51.100.1 > 198.51.100.2: ICMP echo reply, id 5518, seq 3, length 64
+
+== NAT removed and uplink off again ==

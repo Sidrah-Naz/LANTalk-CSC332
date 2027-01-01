@@ -1,6 +1,6 @@
-# LANTalk actual two-device demo and capture (not yet run)
+# LANTalk actual two-device demo and capture checklist
 
-The verified cloud log is from ae233b72c2124125f674d27c66c092862b58b36a; use the final checked-in application revision on BOTH laptops. Do not label cloud loopback measurements as physical-laptop evidence.
+The direct two-device run was completed on 1 January 2027: [Windows/Mac Wi-Fi results](../lab/results/physical-direct-20270101/README.md) document real TLS, UDP discovery, chat, receipts, file integrity and avatar synchronization on one subnet. [G05 WSL routing results](../lab/results/g05-wsl-20270101/README.md) are a separate virtual routed lab on one laptop. The clouds tests at `ae233b72c2124125f674d27c66c092862b58b36a` are separate again. The following checklist supports repeating the direct run and preparing the still-unverified two-physical-device cross-subnet demo.
 
 ## Quick private LAN, two actual laptops (direct same-subnet demo)
 

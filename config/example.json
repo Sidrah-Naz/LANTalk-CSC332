@@ -2,6 +2,7 @@
   "server_address": "127.0.0.1",
   "tcp_port": 5050,
   "udp_port": 5051,
+  "discovery_address": "127.0.0.1",
   "database": "data/lantalk.sqlite3",
   "tls_server_name": "localhost",
   "certificate": "secrets/server.crt",

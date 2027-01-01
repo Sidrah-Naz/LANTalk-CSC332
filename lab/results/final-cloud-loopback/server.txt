@@ -1,0 +1,7 @@
+INFO Login accepted, active=1
+INFO Login accepted, active=2
+INFO Session closed, active=1
+INFO Login accepted, active=2
+INFO Session closed, active=1
+INFO Session closed, active=0
+INFO Server stopped

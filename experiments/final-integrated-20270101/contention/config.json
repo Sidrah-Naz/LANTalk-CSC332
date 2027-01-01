@@ -1,0 +1,22 @@
+{
+  "environment": "cloud unshaped loopback (one Linux machine)",
+  "revision": "ae233b72c2124125f674d27c66c092862b58b36a",
+  "clock": "perf_counter on sender",
+  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "conditions": [
+    "loopback",
+    "loopback+file"
+  ],
+  "quick": false,
+  "seconds": 40,
+  "rate": 10,
+  "message_bytes": 128,
+  "file_bytes": 10485760,
+  "file_start_s": 5,
+  "warmup_s": 2,
+  "drain_s": 10,
+  "file_wait_s": 120,
+  "repeats": 3,
+  "injected_impairment": null
+}

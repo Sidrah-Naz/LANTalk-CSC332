@@ -1,0 +1,29 @@
+$ (b) ip -br addr; ip route
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if3         UP             10.1.9.2/27 
+default via 10.1.9.1 dev eth0 
+10.1.9.0/27 dev eth0 proto kernel scope link src 10.1.9.2 
+$ (r1) ip -br addr; ip route
+lo               UNKNOWN        127.0.0.1/8 
+lanA@if16        UP             10.1.9.33/28 
+lanB@if2         UP             10.1.9.1/27 
+10.1.9.0/27 dev lanB proto kernel scope link src 10.1.9.1 
+10.1.9.32/28 dev lanA proto kernel scope link src 10.1.9.33 
+$ (srv) ip -br addr; ip route
+lo               UNKNOWN        127.0.0.1/8 
+eth0@if14        UP             10.1.9.34/28 
+default via 10.1.9.33 dev eth0 
+10.1.9.32/28 dev eth0 proto kernel scope link src 10.1.9.34 
+$ (b) ping -c 3 10.1.9.34
+PING 10.1.9.34 (10.1.9.34) 56(84) bytes of data.
+64 bytes from 10.1.9.34: icmp_seq=1 ttl=63 time=0.695 ms
+64 bytes from 10.1.9.34: icmp_seq=2 ttl=63 time=0.076 ms
+64 bytes from 10.1.9.34: icmp_seq=3 ttl=63 time=0.067 ms
+
+--- 10.1.9.34 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2025ms
+rtt min/avg/max/mdev = 0.067/0.279/0.695/0.293 ms
+$ (b) traceroute -n 10.1.9.34
+traceroute to 10.1.9.34 (10.1.9.34), 30 hops max, 60 byte packets
+ 1  10.1.9.1  0.264 ms  0.006 ms  0.002 ms
+ 2  10.1.9.34  0.024 ms  0.005 ms  0.004 ms

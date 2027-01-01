@@ -1,0 +1,32 @@
+
+== Normal discovery from LAN-B, answered by R1 ==
+{'type': 'ANNOUNCE', 'nonce': '0734e9de2e14cab5', 'server_address': '10.1.99.34', 'tcp_port': 5050, 'udp_port': 5051}
+
+== Client B's firewall drops ANNOUNCE for the first 1.5 seconds ==
+table ip lantalk_drop {
+	chain input {
+		type filter hook input priority filter; policy accept;
+		udp sport 5051 counter packets 1 bytes 136 drop
+	}
+}
+{'type': 'ANNOUNCE', 'nonce': '8317fe7e3e2c26ea', 'server_address': '10.1.99.34', 'tcp_port': 5050, 'udp_port': 5051}
+
+== DISCOVER and ANNOUNCE as seen on R1. A repeated nonce is a retry ==
+2026-12-31 12:33:28.299919 IP 10.1.99.2.42129 > 10.1.99.31.5051: UDP, length 46
+E..Jz|@.@...
+.c.
+.c......6.<{"type":"DISCOVER","nonce":"8317fe7e3e2c26ea"}
+2026-12-31 12:33:28.302856 IP 10.1.99.1.5051 > 10.1.99.2.42129: UDP, length 108
+E....8@.@..'
+.c.
+.c......t.~{"type":"ANNOUNCE","nonce":"8317fe7e3e2c26ea","server_address":"10.1.99.34","tcp_port":5050,"udp_port":5051}
+2026-12-31 12:33:29.301736 IP 10.1.99.2.42129 > 10.1.99.31.5051: UDP, length 46
+E..J{.@.@..w
+.c.
+.c......6.<{"type":"DISCOVER","nonce":"8317fe7e3e2c26ea"}
+2026-12-31 12:33:29.304762 IP 10.1.99.1.5051 > 10.1.99.2.42129: UDP, length 108
+E....v@.@...
+.c.
+.c......t.~{"type":"ANNOUNCE","nonce":"8317fe7e3e2c26ea","server_address":"10.1.99.34","tcp_port":5050,"udp_port":5051}
+
+== On LAN-A: nothing, because R1 does not forward broadcasts ==

@@ -27,6 +27,10 @@ def initialize(path):
                 iterations INTEGER NOT NULL CHECK(iterations > 0),
                 digest BLOB NOT NULL CHECK(length(digest) = 32)
             );
+            CREATE TABLE IF NOT EXISTS avatars (
+                username TEXT PRIMARY KEY REFERENCES accounts(username),
+                image BLOB NOT NULL CHECK(length(image) BETWEEN 1 AND 24576)
+            );
             CREATE TABLE IF NOT EXISTS conversations (
                 id TEXT PRIMARY KEY NOT NULL,
                 kind TEXT NOT NULL CHECK(kind IN ('private', 'group'))
@@ -86,3 +90,19 @@ def authenticate(db, username, password):
     # Unknown usernames still incur a full derivation.
     salt, rounds, expected = row or (bytes(16), ITERATIONS, bytes(32))
     return hmac.compare_digest(derive(password, salt, rounds), expected) and row is not None
+
+
+def set_avatar(db, username, image):
+    """The caller supplies only the authenticated account identity."""
+    with db:
+        if image:
+            db.execute("INSERT INTO avatars(username,image) VALUES(?,?) "
+                       "ON CONFLICT(username) DO UPDATE SET image=excluded.image",
+                       (username, image))
+        else:
+            db.execute("DELETE FROM avatars WHERE username=?", (username,))
+
+
+def get_avatar(db, username):
+    row = db.execute("SELECT image FROM avatars WHERE username=?", (username,)).fetchone()
+    return row[0] if row else b""

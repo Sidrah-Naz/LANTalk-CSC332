@@ -1,0 +1,7 @@
+2027-01-01T10:57:06.629966+00:00 loopback repeat 1
+INFO Login accepted, active=1
+INFO Login accepted, active=2
+INFO Session closed, active=1
+  chat: 400 sent, 0 failed, mean delay 2.2 ms
+INFO Session closed, active=0
+INFO Server stopped

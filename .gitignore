@@ -64,3 +64,9 @@ credentials.*
 tokens.*
 *.token
 secrets/
+downloads/
+
+# Local password backup or unfinished settings writes
+password-backup/
+password_backup/
+config/local.json.tmp

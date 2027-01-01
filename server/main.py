@@ -8,10 +8,17 @@ import socket
 import socketserver
 import sqlite3
 import threading
+import time
 
+from shared.avatar import decode_avatar, encode_avatar
+from shared.fairlock import FairLock
 from shared.protocol import ProtocolError, ping_reply, receive_message, send_message
-from shared.tls import load_config, server_context
+from shared.tls import limit_buffers, load_config, server_context
 from . import accounts, chat
+from .discovery import Responder
+from .files import FileRelay
+
+PRESENCE_SECONDS = 15  # three missed heartbeats
 
 
 class Server(socketserver.ThreadingTCPServer):
@@ -25,8 +32,23 @@ class Server(socketserver.ThreadingTCPServer):
         # Queue chat writers before SQLite busy retries. Never hold during socket I/O.
         self.chat_writer = threading.Lock()
         self.sessions = {}
+        self.files = FileRelay(self.sessions)  # Guarded by self.lock.
         self.connections = set()
         super().__init__((cfg.get("bind_address", cfg["server_address"]), cfg["tcp_port"]), Handler)
+
+    def server_bind(self):
+        limit_buffers(self.socket)  # Accepted connections inherit these sizes.
+        super().server_bind()
+
+    def online(self, session_id, address):
+        """Count a heartbeat only from the address of that session's TLS connection."""
+        now = time.monotonic()
+        with self.lock:
+            mine = next((h for h in self.sessions.values() if h.session_id == session_id), None)
+            if mine is None or mine.client_address[0] != address:
+                return None
+            mine.last_seen = now
+            return sorted(name for name, h in self.sessions.items() if now - h.last_seen < PRESENCE_SECONDS)
 
     def get_request(self):
         raw, address = super().get_request()
@@ -73,11 +95,12 @@ class Handler(socketserver.BaseRequestHandler):
             if message["type"] == "MSG" and message["source"] != "history":
                 self.offered.add(message["message_id"])
 
-    def error(self, code, detail):
-        self.send(dict(type="ERROR", code=code, detail=detail))
+    def error(self, code, detail, **extra):
+        self.send(dict(type="ERROR", code=code, detail=detail, **extra))
 
     def handle(self):
-        self.send_lock = threading.Lock()
+        self.send_lock = FairLock()
+        self.last_seen = float("-inf")
         self.username = None
         self.cutoff = self.after = 0
         self.inflight = set()
@@ -96,7 +119,9 @@ class Handler(socketserver.BaseRequestHandler):
             if self.username:
                 with self.server.lock:
                     del self.server.sessions[self.username]
+                    unfinished = self.server.files.drop(self)
                     logging.info("Session closed, active=%d", len(self.server.sessions))
+                self.deliver(unfinished)
 
     def run_session(self, db):
         failures = 0
@@ -108,7 +133,7 @@ class Handler(socketserver.BaseRequestHandler):
                 self.error(exc.code, str(exc))
                 return
             kind = msg["type"]
-            if kind == "ERROR":
+            if kind == "ERROR" and not (self.username and "transfer_id" in msg):
                 return
             if self.username:
                 if kind == "LOGOUT":
@@ -120,6 +145,10 @@ class Handler(socketserver.BaseRequestHandler):
                         self.chat_request(db, msg)
                     except ProtocolError as exc:
                         self.error(exc.code, str(exc))
+                elif kind in ("SET_AVATAR", "GET_AVATAR"):
+                    self.avatar_request(db, msg)
+                elif kind.startswith("FILE_") or kind == "ERROR":
+                    self.file_request(msg)
                 elif kind != "PONG":
                     self.error(403, "Operation unavailable")
                 continue
@@ -155,6 +184,33 @@ class Handler(socketserver.BaseRequestHandler):
                 peer.send(event, sequence)
             except OSError:
                 logging.info("Peer disconnected during routing")
+
+    def avatar_request(self, db, msg):
+        # Only the signed-in owner may update. GET is pull-based; no UDP data.
+        if msg["type"] == "SET_AVATAR":
+            user = self.username
+            image = decode_avatar(msg["avatar"])
+            accounts.set_avatar(db, user, image)
+        else:
+            user = msg["username"]
+            image = accounts.get_avatar(db, user)
+        self.send(dict(type="AVATAR", username=user, avatar=encode_avatar(image)))
+
+    def file_request(self, msg):
+        try:
+            with self.server.lock:
+                results = self.server.files.step(self, msg)
+        except ProtocolError as exc:
+            self.error(exc.code, str(exc), transfer_id=msg["transfer_id"])
+            return
+        self.deliver(results)
+
+    def deliver(self, results):
+        for peer, event in results:
+            try:
+                peer.send(event)
+            except OSError:
+                logging.info("Peer disconnected during file relay")
 
     def chat_request(self, db, msg):
         kind = msg["type"]
@@ -232,6 +288,9 @@ def main():
     with Server(cfg) as server:
         server.timeout = 0.25
         print("Listening", *server.server_address, flush=True)
+        responder = Responder(cfg, server.server_address[1], server.online)
+        threading.Thread(target=responder.run, daemon=True).start()
+        print("Discovery", *responder.sock.getsockname(), flush=True)
         while not stop.is_set():
             server.handle_request()
     logging.info("Server stopped")

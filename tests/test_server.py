@@ -27,7 +27,7 @@ def config(tmp_path_factory):
     keys = root / "keys"
     generate(keys)
     cfg = json.loads((ROOT / "config/example.json").read_text())
-    cfg.update(tcp_port=0, certificate=str(keys / "server.crt"),
+    cfg.update(tcp_port=0, udp_port=0, certificate=str(keys / "server.crt"),
                private_key=str(keys / "server.key"), ca_certificate=str(keys / "ca.crt"),
                database=str(root / "accounts.db"))
     return cfg
@@ -44,11 +44,12 @@ def running(config):
                 ready = reader.submit(proc.stdout.readline)
                 try:
                     line = ready.result(timeout=10)
+                    udp = proc.stdout.readline().split()
                 except TimeoutError:
                     proc.kill()
                     raise
             assert line.startswith("Listening "), line
-            yield dict(config, tcp_port=int(line.split()[-1]))
+            yield dict(config, tcp_port=int(line.split()[-1]), udp_port=int(udp[-1]))
             assert proc.poll() is None
         finally:
             proc.terminate()

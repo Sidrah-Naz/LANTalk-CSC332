@@ -1,0 +1,25 @@
+LANTalk | Wi-Fi packet analysis
+Windows 192.168.1.16 and MacBook Air 192.168.1.3 shared one subnet.
+TShark 4.6.9 decoded TCP 5050 as TLS. All 385 packets passed the project-port check, with 263 TCP and 122 UDP. Time is recorded as Unix epoch seconds and seconds since the first frame. TCP sequence and acknowledgement numbers are relative. Window columns show the raw field and calculated byte count.
+
+TCP setup | tcp.stream == 2
+39  Mac 56188 to Windows 5050  SYN      seq 0  window 65535
+40  Windows to Mac             SYN+ACK  seq 0  ack 1  window 65535
+41  Mac to Windows             ACK      seq 1  ack 1  raw window 2059, scaled 131776
+Observed IPv4 TTL was 64 from the Mac (206 frames) and 128 from Windows (179 frames). Different initial TTLs do not establish routing.
+
+TLS | tcp.stream == 2 && tls
+43  Reassembled Client Hello (type 1)
+45  Server Hello (type 2) and protected records
+115 Windows to Mac, 284 bytes of TCP payload carrying encrypted TLS data
+104 frames had tls.app_data across all streams. Protected records can include handshake traffic. These counts cannot identify message text or file contents.
+
+Discovery | frame.number == 101 || frame.number == 102
+101 Mac UDP 57752 to Windows 5051, DISCOVER
+102 Windows UDP 5051 to Mac 57752, ANNOUNCE
+Observed separation 0.5722 ms at the server capture point. This is a unicast exchange. Other UDP traffic consisted of 60 HEARTBEAT and 60 ONLINE_LIST packets.
+
+Scope and privacy
+No ARP or DHCP packets are in this filtered trace. It does not demonstrate routing, VLSM, NAT or a physical link rate. The capture predates the separate setup walkthrough.
+Keep the original private. UDP heartbeats include test session identifiers. The CSV omits all payloads.
+Original SHA-256 b4295d1f39305c4f28fd49777a88ad99e2cd979703934e23c1cd0dac37e7458c

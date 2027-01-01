@@ -1,0 +1,9 @@
+10:37:18.725888 UTC  TCP connection, TLS handshake and sign-in start
+10:37:19.061257 UTC  Signed in
+10:37:19.062427 UTC  Message 1 sent (128 characters)
+10:37:19.113634 UTC  Message 1 delivered
+10:37:20.113936 UTC  Message 2 sent (128 characters)
+10:37:20.124494 UTC  Message 2 delivered
+10:37:21.125385 UTC  File offer sent (200000 bytes)
+10:37:21.143838 UTC  File verified
+10:37:22.144419 UTC  Signed out, TCP connection closes

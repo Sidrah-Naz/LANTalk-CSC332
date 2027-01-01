@@ -4,9 +4,11 @@ from datetime import datetime
 import json
 import re
 
+from .avatar import decode_avatar
 from .framing import MAX_BODY, FrameLengthError, receive_frame, send_frame
 
 MAX_CHUNK = 24 * 1024
+MAX_FILE = 100 * 1024 * 1024
 TYPING_SECONDS = 3
 
 
@@ -41,6 +43,8 @@ CLIENT = {
     "HISTORY": "conversation_id",
     "MSG": "conversation_id message_id text",
     "FILE_START": OFFER,
+    "SET_AVATAR": "avatar",
+    "GET_AVATAR": "username",
 }
 SERVER = {
     **BOTH,
@@ -51,6 +55,7 @@ SERVER = {
     "STORED": "conversation_id message_id",
     "MSG": "conversation_id message_id text sender source",
     "FILE_START": OFFER + " sender",
+    "AVATAR": "username avatar",
 }
 SCHEMAS = {
     ("tcp", "client"): CLIENT,
@@ -65,6 +70,9 @@ OPTIONAL = {"HISTORY": {"before_id"}, "ERROR": {"transfer_id"}}
 
 
 def _valid(field, value):
+    if field == "avatar":
+        decode_avatar(value)
+        return True
     if field in ("more", "active", "accepted"):
         return type(value) is bool
     if field in ("size", "index"):

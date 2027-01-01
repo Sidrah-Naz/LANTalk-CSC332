@@ -152,3 +152,7 @@ Baseline 20-client run 3 and its first retry aborted with a cleared client usern
 | Read | 300 | 65.32 | 95.87 | 41.60 | 72.64 |
 
 Read feedback took longer than the Stage 7B optimized mean of 32.60 ms. Tests check stable card identity during append, receipt change and resizing. The difference between builds does not isolate widget cost from scheduling or other host workload. The original 1,521 ms baseline is retained above.
+
+## 2027-01-01 integrated release retest
+
+The [fresh measurement package](final-integrated-20270101/README.md) contains the exact integrated source revision, raw CSVs, validated summaries, plots, conditions, scripts and interrupted-run provenance. All 11,520 load messages and 2,400 unshaped contention messages were delivered; all three 10 MiB transfers verified. These are cloud loopback results, not physical routed measurements. The app's Performance insights page now defaults to the fresh saved results and retains earlier conditions separately.

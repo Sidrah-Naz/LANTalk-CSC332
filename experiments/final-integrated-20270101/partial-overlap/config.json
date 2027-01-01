@@ -1,0 +1,17 @@
+{
+  "environment": "cloud loopback",
+  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "clients": [
+    2,
+    10,
+    20
+  ],
+  "runs": 3,
+  "seconds": 60,
+  "rate_per_client": 2,
+  "payload_bytes": 128,
+  "warmup_seconds": 2,
+  "drain_seconds": 5,
+  "clock": "perf_counter_ns"
+}

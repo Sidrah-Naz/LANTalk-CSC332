@@ -1,0 +1,1 @@
+Incomplete initial load test, deliberately interrupted because another integrated regression was using shared cloud CPU at the same time. The raw partial data is preserved, not pooled into final summary/graphs. Measured checkout ae233b72c2124125f674d27c66c092862b58b36a.

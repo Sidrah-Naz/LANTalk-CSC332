@@ -1,0 +1,37 @@
+{
+  "environment": "cloud loopback",
+  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "clients": [
+    2,
+    10,
+    20
+  ],
+  "runs": 3,
+  "seconds": 60,
+  "rate_per_client": 2,
+  "payload_bytes": 128,
+  "warmup_seconds": 2,
+  "drain_seconds": 5,
+  "clock": "perf_counter_ns",
+  "revision": "ae233b72c2124125f674d27c66c092862b58b36a",
+  "recovery": "Two external cloud container restarts interrupted incomplete trials. Only complete measured trials retained; each missing trial restarted from beginning; kernel/Python same, hostnames changed; logs and snapshots separate.",
+  "load_run_host_groups": {
+    "original_container": [
+      "2/1",
+      "2/2",
+      "2/3",
+      "10/1"
+    ],
+    "first_reconnect": [
+      "10/2",
+      "10/3"
+    ],
+    "second_reconnect": [
+      "20/1",
+      "20/2",
+      "20/3"
+    ]
+  },
+  "feedback_run_host_group": "original_container"
+}

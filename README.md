@@ -1,8 +1,8 @@
 # LANTalk
 
-Python socket chat for a private LAN. Two Tk clients can exchange private and group messages over verified TLS, retrieve history and receive missed messages. File sharing, discovery and live contacts await integration.
+Python socket chat for a private LAN. Two Tk clients can exchange private and group messages over verified TLS, retrieve history and receive missed messages. It finds the server by UDP broadcast, lists who is online and shares files with a SHA-256 check.
 
-[Architecture](docs/ARCHITECTURE.md) · [Protocol](docs/protocol.md) · [Requirements and evidence](docs/REQUIREMENTS_MATRIX.md) · [Teammate handover](docs/TEAMMATE_HANDOVER.md) · [Experiments](experiments/README.md)
+[Architecture](docs/ARCHITECTURE.md) · [Protocol](docs/protocol.md) · [Discovery, contacts and files](docs/LAN_FEATURES.md) · [Requirements and evidence](docs/REQUIREMENTS_MATRIX.md) · [Teammate handover](docs/TEAMMATE_HANDOVER.md) · [Experiments](experiments/README.md)
 
 ## Academic information
 
@@ -30,7 +30,7 @@ The proposal selects TLS with server identity verification, plus typing indicato
 | Technology | Role |
 | --- | --- |
 | Python sockets | Network programming |
-| TCP / UDP | TLS chat / reserved discovery and presence schemas |
+| TCP / UDP | TLS chat and file sharing / discovery and presence |
 | TLS | Encrypted connections |
 | SQLite | Local data storage |
 
@@ -44,8 +44,15 @@ The proposal selects TLS with server identity verification, plus typing indicato
 | tests/ | Automated tests |
 | config/ | Configuration examples and defaults |
 | experiments/ | Networking experiments and results |
+| lab/ | [Routed lab kit](lab/README.md), not yet run on real laptops |
 | captures/ | Packet capture samples |
 | docs/ | Contracts, audit and handover |
+
+## Redesigned desktop workspace
+
+Run the same native Python/Tk app using the existing TCP/TLS server. See the [final desktop rehearsal and launchers](docs/FINAL_DESKTOP_DEMO.md). The redesigned workspace includes chats, contacts, open-group invitations, loaded-message history and local export, file transfers and verified local media, session activity, connection security, evidence and performance viewers, profile/avatar and local settings. The invitation is ordinary private message text followed by explicit GROUP_JOIN; it does not force membership. Profile photos use the bounded [avatar protocol](docs/AVATAR_PROTOCOL.md). Calls are outside scope. Evidence and performance displays use saved artifacts with provenance and do not claim physical routing from loopback tests.
+
+[AI assistance and verification record](docs/AI_ASSISTANCE.md)
 
 ## Development setup
 
@@ -164,9 +171,29 @@ Sign out with Log out. Sign back in to see pending messages.
 
 Each login has a fresh Session. One worker connects and processes outgoing
 commands, another receives frames. Tk polls the event queue every 30 ms.
-Future discovery can populate the address fields. The sidebar extensions
-frame is reserved for contacts and presence. File controls can use the same
-command queue and send lock. These integrations are pending.
+
+### Discovery, contacts and files
+
+- **Find server** on the sign-in screen broadcasts DISCOVER up to five times,
+  one second apart, and fills in the address. You can still type it.
+- **ONLINE** in the sidebar refreshes every five seconds. Click a name to chat.
+- **Send file** works in a private chat with someone who is online. They accept
+  or decline, both sides see progress, and either can cancel. Files are limited
+  to 100 MiB and saved in the ignored `downloads/` folder after the SHA-256 check.
+
+![Verified transfer in two windows](docs/evidence/file-saved.png)
+
+This picture comes from an automated Linux loopback test, not from the routed lab.
+
+| Config key | Used by | Meaning |
+| --- | --- | --- |
+| `discovery_address` | Client | Where to send DISCOVER. Use the LAN's broadcast address. Default 255.255.255.255 |
+| `discovery_network` | R1 | Only answer clients in this network, such as 10.1.G.0/27 |
+| `downloads` | Client | Optional folder for received files |
+
+The server uses UDP `udp_port` as well as TCP `tcp_port`, so the firewall must
+allow both. Test discovery alone with `python -m client.discovery config/example.json`.
+On R1 run `python3 -m server.discovery CONFIG`. It needs no certificate or database.
 
 ### Windows desktop preview
 

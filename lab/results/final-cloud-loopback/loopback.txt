@@ -1,0 +1,24 @@
+UTC start: 2027-01-01T10:37:17.371925+00:00
+Source commit: ae233b72c2124125f674d27c66c092862b58b36a
+Python: 3.12.16 (main, Dec  8 2026, 22:30:23) [Clang 23.1.3 ] Host: Linux-6.18.64-x86_64-with-glibc2.41
+Server: Listening 127.0.0.1 35299 
+UDP listener: Discovery 127.0.0.1 44170
+UDP discovery returned matching local endpoint: {'type': 'ANNOUNCE', 'server_address': '127.0.0.1', 'tcp_port': 35299, 'udp_port': 44170}
+Real TCP socket endpoints: ('127.0.0.1', 44750) -> ('127.0.0.1', 35299)
+Negotiated: TLSv1.3 ('TLS_AES_256_GCM_SHA384', 'TLSv1.3', 256)
+Intentional wrong TLS name rejected: Hostname mismatch, certificate is not valid for 'wrong.invalid'.
+Receiver started; sender executes existing lab.demo
+10:37:18.725888 UTC  TCP connection, TLS handshake and sign-in start
+10:37:19.061257 UTC  Signed in
+10:37:19.062427 UTC  Message 1 sent (128 characters)
+10:37:19.113634 UTC  Message 1 delivered
+10:37:20.113936 UTC  Message 2 sent (128 characters)
+10:37:20.124494 UTC  Message 2 delivered
+10:37:21.125385 UTC  File offer sent (200000 bytes)
+10:37:21.143838 UTC  File verified
+10:37:22.144419 UTC  Signed out, TCP connection closes
+Receiver independently confirmed 200000 bytes and matching SHA-256.
+Authenticated PING/PONG response received. One observed RTT (not a benchmark): 1.072 ms
+Server shutdown return code: 0
+UTC end: 2027-01-01T10:37:23.758851+00:00
+RESULT: real cloud loopback operations passed; no IP/TCP packet capture.

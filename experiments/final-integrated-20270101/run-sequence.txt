@@ -1,0 +1,12 @@
+Started feedback Fri Jan  1 10:39:43 UTC 2027
+Feedback exit 0 at Fri Jan  1 10:40:30 UTC 2027
+Started load Fri Jan  1 10:40:30 UTC 2027
+
+External cloud executor dropped during 10-client repeat 2; 3×2-client and 1×10-client complete runs persisted (1920 data rows). Interrupted repeat 2 had not produced any persisted rows. Restarting missing runs using exact measured commit and original trial function.
+Resumed missing load trials Fri Jan  1 10:48:01 UTC 2027
+
+Second external cloud executor dropped during 20-client repeat 1: complete 2- and 10-client groups (4320 data rows) preserved. No 20-client rows persisted.
+Resumed 20-client missing runs at Fri Jan  1 10:52:56 UTC 2027
+Final 20-client repeats 1/2/3 completed individually in new processes; all CSV rows validated by experiments.report. Final report succeeded.
+
+Unshaped contention: complete all six trials, 2027-01-01 10:57:06–11:01:40 UTC on second reconnected container (157730bb4ac0). All 2,400 rows validated; 3 files verified.

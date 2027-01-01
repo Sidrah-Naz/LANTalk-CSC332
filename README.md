@@ -44,7 +44,7 @@ The proposal selects TLS with server identity verification, plus typing indicato
 | tests/ | Automated tests |
 | config/ | Configuration examples and defaults |
 | experiments/ | Networking experiments and results |
-| lab/ | [Routed lab kit](lab/README.md), not yet run on real laptops |
+| lab/ | [G05 routed results](lab/results/g05-wsl-20270101/README.md) from one WSL2 laptop, 18 trials. [Two-laptop Wi-Fi](lab/results/physical-direct-20270101/README.md) was a separate same-subnet run. Direct wired comparison pending. |
 | captures/ | Packet capture samples |
 | docs/ | Contracts, audit and handover |
 

@@ -1,0 +1,13 @@
+G05 | LANTalk routed lab, 1 January 2027
+Revision 55c30eaa81e24f31e9fc48d3092bd8e781ab5415, lab.conf G=5
+Ubuntu 26.04.1 LTS, kernel 6.18.40.1-microsoft-standard-WSL2, Python 3.14.4
+One physical laptop hosted six Linux network namespaces. The switch, router, clients, server and outside host communicated over virtual Ethernet. All observations below came from this isolated run. No physical WAN, Internet, Ethernet link speed or two-laptop routed topology was measured.
+
+LAN-B 10.1.5.0/27 has router .1 and DHCP client .2. LAN-A 10.1.5.32/28 has router .33, server .34 and client .35.
+DHCP | dhcp-lanb frames 4 to 7 show Discover, Offer, Request and ACK. Lease 3600 seconds with mask 255.255.255.224 and gateway 10.1.5.1.
+ARP | session-lanb frames 1 and 2 show a request and reply.
+Routing | Frame 3 on both session captures has the same TCP SYN from 10.1.5.2 to 10.1.5.34 on 5050. The router changed the Ethernet headers and reduced TTL from 64 to 63.
+TLS | Session frames 7 and 10 show Client Hello and Server Hello. The client accepted the intended TLS 1.3 server and rejected the wrong CA and hostname. Two chat deliveries and a verified 200000-byte file were logged.
+Discovery | Dropping replies for 1.5 seconds produced two drops, then a successful retry. Six packets were captured on LAN-B and none on LAN-A.
+NAT | ICMP requests 1, 3 and 5 on nat-lanb correspond to 11, 14 and 16 on nat-wan. R1 replaced 10.1.5.2 with 198.51.100.2 toward 198.51.100.1, an isolated test host. The temporary rule was removed and the virtual uplink disabled.
+Virtual TCP rate test | Through R1, 1866.3 Mbit/s toward the server and 2318.0 away. Same LAN, 2369.1 toward the server and 2354.2 away. These figures reflect virtual processing on this machine only.

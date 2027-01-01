@@ -1,0 +1,3 @@
+utc,path,to_server_mbit_s,from_server_mbit_s
+2027-01-01T11:27:11.426574+00:00,one-laptop: client B to server through R1,1866.32,2317.99
+2027-01-01T11:27:21.493985+00:00,one-laptop: client A to server on the same LAN,2369.14,2354.19

@@ -1,0 +1,4 @@
+# Final G05 narrated demo
+[LANTalk_G05_Submission_Demo_4m55s.mp4](LANTalk_G05_Submission_Demo_4m55s.mp4) (4:55) contains Sidrah's recorded narration edited for length and uniformly sped up with pitch-preserving narration to meet the 3–5 minute handout requirement, actual Mac/Windows screen recordings and stills, and genuine Wireshark/experiment outputs. Packet-list screenshots omit raw payload/device identifier panes. The physical Mac and Windows app trial used a single Wi-Fi subnet. The separate G05 lab ran actual routed packets inside Linux namespaces on Windows WSL. Original captures, full-resolution screenshots, raw CSVs and graphs are retained in the private instructor submission archive.
+
+The video does not claim a physical two-laptop routed Ethernet test. For the live demonstration, use the instructor-assigned different-subnet setup if the necessary adapters and isolated router are available.

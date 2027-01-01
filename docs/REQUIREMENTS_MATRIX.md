@@ -39,7 +39,7 @@ Scope covers the submitted Appendices A+B and the Fall 2026 handout, sections 3�
 
 ## AI assistance record
 
-Sidrah used OpenAI coding assistance for environment setup, implementation support, debugging, tests, experiment scripts, profiling, Tk interface refinement and documentation. Checks include real TLS sessions, automated regressions, raw CSV validation and packet inspection. This record does not establish independent authorship or instructor approval. Section 11 limits assistance to explanations, debugging and small snippets. Confirm any broader use with the instructor, document each use and human verification in the final report, and record Fatimah’s own declaration separately. Her record is in [AI_DECLARATION_FATIMAH.md](AI_DECLARATION_FATIMAH.md).
+Sidrah used OpenAI coding assistance for environment setup, implementation support, debugging, tests, experiment scripts, profiling, Tk interface refinement and documentation. Checks include real TLS sessions, automated regressions, raw CSV validation and packet inspection. This record does not establish independent authorship or instructor approval. Section 11 limits assistance to explanations, debugging and small snippets. Confirm any broader use with the instructor, document each use and human verification in the final report, and record Fatimah’s own declaration separately. See the [development assistance record](AI_ASSISTANCE.md); Fatimah supplies her own declaration.
 
 ## Stage 8A check
 

@@ -152,7 +152,7 @@ Keep the configured CA and TLS name. UDP never uses this stream.
   of 1–32 ASCII letters, digits or underscores. GROUP_JOINED returns
   `g:name`. Joining again is safe. Membership persists across logout.
   Only members may post or request history (403 otherwise). A late joiner
-  sees only messages sent during membership. There are no invitation controls.
+  sees only messages sent during membership. The server has no invitation message or direct member-add operation. The desktop may send a private invitation using ordinary MSG text; the receiver explicitly calls GROUP_JOIN.
 - message(conversation, text) returns a random 128-bit hex ID. Use it to
   correlate STORED and retry identical sends. Changed content under the
   same ID returns 400. The authenticated connection determines the sender.
@@ -213,3 +213,8 @@ Only a matching PONG cancels the deadline (default ten seconds). A missed
 deadline, including a stalled receiver, closes the connection. The server
 releases the session on disconnect or inactivity timeout. Probes are explicit
 and independent of UDP presence. Reconnect with a fresh TLS client and login.
+
+
+## Optional shared profile photos
+
+See [AVATAR_PROTOCOL.md](AVATAR_PROTOCOL.md) for bounded authenticated avatar requests and validation. They use the same TCP/TLS framing and do not change UDP discovery or transport.

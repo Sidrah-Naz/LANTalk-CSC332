@@ -48,6 +48,12 @@ The proposal selects TLS with server identity verification, plus typing indicato
 | captures/ | Packet capture samples |
 | docs/ | Contracts, audit and handover |
 
+## Redesigned desktop workspace
+
+Run the same native Python/Tk app using the existing TCP/TLS server. See the [final desktop rehearsal and launchers](docs/FINAL_DESKTOP_DEMO.md). The redesigned workspace includes chats, contacts, open-group invitations, loaded-message history and local export, file transfers and verified local media, session activity, connection security, evidence and performance viewers, profile/avatar and local settings. The invitation is ordinary private message text followed by explicit GROUP_JOIN; it does not force membership. Profile photos use the bounded [avatar protocol](docs/AVATAR_PROTOCOL.md). Calls are outside scope. Evidence and performance displays use saved artifacts with provenance and do not claim physical routing from loopback tests.
+
+[AI assistance and verification record](docs/AI_ASSISTANCE.md)
+
 ## Development setup
 
 Install Git and OpenSSL 3 (openssl on PATH) before testing. Clone with `git clone https://github.com/Sidrah-Naz/LANTalk-CSC332.git` and enter `LANTalk-CSC332`. Use Python 3.12 (cloud) or 3.14.3 (Windows) with Tk and venv. On Linux install the matching python3-tk

@@ -4,6 +4,7 @@ import socket
 import threading
 import time
 
+from shared.avatar import encode_avatar
 from shared.fairlock import FairLock
 from shared.protocol import TYPING_SECONDS, ProtocolError, receive_message, send_message
 from shared.tls import connect_tls
@@ -119,6 +120,18 @@ class Client:
         if not self.username:
             raise RuntimeError("Login required")
         return "p:" + ":".join(sorted([self.username, recipient]))
+
+    def set_avatar(self, image):
+        """Upload bounded PNG bytes, or None to clear. Receive AVATAR asynchronously."""
+        if not self.username:
+            raise RuntimeError("Login required")
+        self.send("SET_AVATAR", avatar=encode_avatar(image))
+
+    def get_avatar(self, username):
+        """Fetch latest profile image; the receiver handles the AVATAR response."""
+        if not self.username:
+            raise RuntimeError("Login required")
+        self.send("GET_AVATAR", username=username)
 
     def join(self, group):
         self.send("GROUP_JOIN", group_id=group)

@@ -10,6 +10,7 @@ import sqlite3
 import threading
 import time
 
+from shared.avatar import decode_avatar, encode_avatar
 from shared.fairlock import FairLock
 from shared.protocol import ProtocolError, ping_reply, receive_message, send_message
 from shared.tls import limit_buffers, load_config, server_context
@@ -144,6 +145,8 @@ class Handler(socketserver.BaseRequestHandler):
                         self.chat_request(db, msg)
                     except ProtocolError as exc:
                         self.error(exc.code, str(exc))
+                elif kind in ("SET_AVATAR", "GET_AVATAR"):
+                    self.avatar_request(db, msg)
                 elif kind.startswith("FILE_") or kind == "ERROR":
                     self.file_request(msg)
                 elif kind != "PONG":
@@ -181,6 +184,17 @@ class Handler(socketserver.BaseRequestHandler):
                 peer.send(event, sequence)
             except OSError:
                 logging.info("Peer disconnected during routing")
+
+    def avatar_request(self, db, msg):
+        # Only the signed-in owner may update. GET is pull-based; no UDP data.
+        if msg["type"] == "SET_AVATAR":
+            user = self.username
+            image = decode_avatar(msg["avatar"])
+            accounts.set_avatar(db, user, image)
+        else:
+            user = msg["username"]
+            image = accounts.get_avatar(db, user)
+        self.send(dict(type="AVATAR", username=user, avatar=encode_avatar(image)))
 
     def file_request(self, msg):
         try:

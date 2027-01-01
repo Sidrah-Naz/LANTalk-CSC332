@@ -1,0 +1,6 @@
+# LANTalk final demonstration evidence
+Original app recordings were made on real Mac and Windows laptops using test accounts over the same private Wi-Fi subnet. The Mac used the verified Aqua sidebar patch; the updated Windows client shows the saved integrated experiment data. Scripted UI actions drove the tests. The screenshots preserve genuine app states; side-by-side comparisons pair the sender and receiver or the same feature captured at different moments.
+
+Public screenshots include actual account setup, incorrect-port recovery, private/group messaging, file verification, avatar sync, contact list, message reply/inspection, connection details, logout/re-login/history recovery, and the updated performance dataset. Packet screenshots are cropped to the packet list to avoid publishing raw payload or physical device identifiers. The private submission archive retains the original unaltered screenshots and PCAP/PCAPNG captures.
+
+Routed G05 tests were run separately in isolated WSL Linux network namespaces; the real physical laptops were on one Wi-Fi subnet, not two physical routed subnets. See [routed measurements](../../../lab/results/g05-wsl-20270101/) and [public header-only captures](../../../captures/g05-public-header-only/). Earlier cloud loopback, WSL routed measurements, and physical Wi-Fi evidence are distinct environments.

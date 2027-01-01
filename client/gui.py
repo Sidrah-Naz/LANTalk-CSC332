@@ -55,6 +55,12 @@ class Bubble(tk.Canvas):
             self.create_window(14, 9, anchor="nw", window=widget, tags="body" if widget is self.body else "header")
         self.reflow(width)
 
+    def destroy(self):
+        # Tk children reference their parent. Break the reverse references while
+        # still on the Tk thread so a later worker GC cannot free the interpreter.
+        super().destroy()
+        self.header = self.body = None
+
     def reflow(self, width):
         self.body.config(wraplength=width)
         self.header.config(wraplength=width, justify="left")
@@ -79,10 +85,18 @@ class Desktop:
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.session = self.user = None
         self.found = queue.Queue()
+        self._closed = False
+        self._scroll_idle = None
         self.auth()
         self.timer = root.after(30, self.poll)
 
+    def _cancel_scroll(self):
+        if self._scroll_idle is not None:
+            self.root.after_cancel(self._scroll_idle)
+            self._scroll_idle = None
+
     def reset(self):
+        self._cancel_scroll()
         for child in self.root.winfo_children():
             child.destroy()
         self.root.configure(bg=ICE)
@@ -157,7 +171,10 @@ class Desktop:
         self.find_btn.config(state="disabled")
         self.notice.config(fg=BLUE, text="Looking for a server…")
         config = self.config.copy()
-        threading.Thread(target=lambda: self.found.put(discover(config)), daemon=True).start()
+        # Pass only ordinary Python objects to the worker. A closure over self
+        # can keep the Desktop and its Tk interpreter alive after window close.
+        results = self.found
+        threading.Thread(target=lambda: results.put(discover(config)), daemon=True).start()
 
     def show_found(self, reply):
         if self.session:
@@ -382,7 +399,8 @@ class Desktop:
                 if isinstance(card, Bubble):
                     card.reflow(wrap)
         if follow:
-            self.root.after_idle(self.scroll, self.canvas, False)
+            self._cancel_scroll()
+            self._scroll_idle = self.root.after_idle(self.scroll, self.canvas, False)
 
     def wheel(self, event):
         if not self.user or not str(event.widget).startswith(str(self.canvas)):
@@ -535,10 +553,12 @@ class Desktop:
                 self.session.submit("read", event)
         self.visible_ids = ids
         if earlier or follow or messages[-1]["sender"] == self.user:
-            self.root.after_idle(self.scroll, self.canvas, earlier)
+            self._cancel_scroll()
+            self._scroll_idle = self.root.after_idle(self.scroll, self.canvas, earlier)
 
     def scroll(self, canvas, earlier):
-        if canvas.winfo_exists():
+        self._scroll_idle = None
+        if not self._closed and canvas.winfo_exists():
             canvas.config(scrollregion=canvas.bbox("all"))
             canvas.yview_moveto(0 if earlier else 1)
 
@@ -606,6 +626,9 @@ class Desktop:
             self.dirty = True
 
     def poll(self):
+        if self._closed:
+            return
+        self.timer = None
         try:
             if not self.found.empty():
                 self.show_found(self.found.get())
@@ -632,12 +655,20 @@ class Desktop:
                     normal = "Group conversation" if self.current.startswith("g:") else "Private conversation"
                     self.subtitle.config(text="Typing…" if active else normal, fg=BLUE if active else MUTED)
         finally:
-            self.timer = self.root.after(30, self.poll)
+            if not self._closed:
+                self.timer = self.root.after(30, self.poll)
 
     def close(self):
-        self.root.after_cancel(self.timer)
+        if self._closed:
+            return
+        self._closed = True
+        if self.timer is not None:
+            self.root.after_cancel(self.timer)
+            self.timer = None
+        self._cancel_scroll()
         if self.session:
             self.session.stop()
+        self.session = self.user = None
         self.root.destroy()
 
 

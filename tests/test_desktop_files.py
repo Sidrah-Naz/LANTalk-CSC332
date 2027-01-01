@@ -87,3 +87,67 @@ def test_contacts_and_files(live, tmp_path):
         a.close()
         b.close()
         root.destroy()
+
+
+@pytest.mark.skipif(sys.platform.startswith("linux") and not os.getenv("DISPLAY"),
+                    reason="Tk requires a display")
+def test_close_during_discovery_releases_desktop(monkeypatch, config):
+    """A still-running UDP lookup must never own the destroyed Tk interpreter."""
+    import gc
+    import threading
+    import weakref
+    from client import gui
+
+    entered, released, finished = threading.Event(), threading.Event(), threading.Event()
+
+    def blocked_discovery(_):
+        entered.set()
+        try:
+            assert released.wait(5)
+            return None
+        finally:
+            finished.set()
+
+    monkeypatch.setattr(gui, "discover", blocked_discovery)
+    root = tk.Tk()
+    app = Desktop(root, config)
+    ref = weakref.ref(app)
+    try:
+        app.find_server()
+        assert entered.wait(5)
+        app.close()
+        del app
+        gc.collect()  # collect any UI-only cycles while on the UI thread
+        assert ref() is None
+    finally:
+        released.set()
+        assert finished.wait(5)
+
+
+@pytest.mark.skipif(sys.platform.startswith("linux") and not os.getenv("DISPLAY"),
+                    reason="Tk requires a display")
+def test_close_is_idempotent(config):
+    root = tk.Tk()
+    app = Desktop(root, config)
+    app.close()
+    app.close()  # no stale Tcl callback or destroyed-window error
+
+
+@pytest.mark.skipif(sys.platform.startswith("linux") and not os.getenv("DISPLAY"),
+                    reason="Tk requires a display")
+def test_destroyed_bubble_has_no_widget_reference_cycle():
+    import weakref
+    from client.gui import Bubble
+
+    root = tk.Tk()
+    try:
+        bubble = Bubble(root, False, "Sender", "A message", 200)
+        reference = weakref.ref(bubble)
+        bubble.destroy()
+        del bubble
+        # CPython refcounts can release the widget on the Tk thread without
+        # leaving it for cyclic GC triggered later by a network worker.
+        if sys.implementation.name == "cpython":
+            assert reference() is None
+    finally:
+        root.destroy()

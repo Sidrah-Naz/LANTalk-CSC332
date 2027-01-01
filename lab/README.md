@@ -9,7 +9,7 @@ R1 joins two networks cut from 10.1.G.0/24. The server and client A are on LAN-A
 | Client A | 10.1.G.35 | static |
 | Client B | 10.1.G.2 | DHCP reservation on R1 |
 
-**Status: not yet run on our own laptops.** Files under `results/simulated/` come from a cloud test VM. They show that the tools work and are not our measurements.
+**Final evidence (G05, 1 January 2027):** [routed WSL2 results](results/g05-wsl-20270101/README.md) document a real isolated virtual network on one Windows laptop, including routing, DHCP, NAT, discovery recovery and 18 trials. [Physical direct-LAN results](results/physical-direct-20270101/README.md) document two laptops on one private Wi-Fi subnet. These are separate experiments; two physical machines on different subnets and a wired comparison remain unverified. Files under `results/simulated/` are earlier cloud VM evidence, not the final G05 measurements.
 
 First set `G=` in `lab.conf` to the group number. Every address, certificate and script uses that one line. Until it is set, the lab stops with a message.
 
@@ -61,7 +61,7 @@ In Wireshark, use **Decode As** to read TCP port 5050 as TLS. Useful filters are
 
 > The routed lab was run on one laptop. R1, the server and both clients were separate Linux network namespaces joined by virtual Ethernet links. The proposal planned two laptops and an Ethernet cable. That would have added a physical link with a measurable rate, a second operating system and separate hardware. The outside host in the NAT demonstration was also virtual, at the documentation address 198.51.100.1.
 
-Use this only after running it.
+For the final G05 run, reference the measured revision and actual evidence in `results/g05-wsl-20270101/`. The two-device physical Wi-Fi demonstration remains separate.
 
 ## How the trials work
 

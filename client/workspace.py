@@ -197,13 +197,25 @@ class WorkspaceUI:
         nav = frame(self._workspace, NAVY, width=218, padx=10, pady=10)
         nav.pack(side="left", fill="y")
         nav.pack_propagate(False)
+        aqua = self.root.tk.call("tk", "windowingsystem") == "aqua"
         for heading, options in self.NAV:
-            label(nav, heading, 8, LIGHT, True).pack(anchor="w", padx=5, pady=(9, 2))
+            label(nav, heading, 10 if aqua else 8, WHITE if aqua else LIGHT, True).pack(anchor="w", padx=5, pady=(9, 2))
             for key, glyph, title in options:
-                b = tk.Button(nav, text=f"{glyph}   {title}", command=lambda key=key: self.show_page(key),
-                              anchor="w", bg=NAVY, fg=LIGHT, font=(FONT, 9),
-                              activebackground=NAV2, activeforeground=WHITE, bd=0, highlightthickness=0, padx=9, pady=7,
-                              cursor="hand2", relief="flat")
+                def activate(event=None, key=key):
+                    self.show_page(key)
+
+                # Aqua paints a native button face over the requested dark background.
+                options_nav = dict(text=f"{glyph}   {title}", anchor="w", bg=NAVY, fg=LIGHT,
+                                   font=(FONT, 11 if aqua else 9), bd=0, padx=9, pady=7,
+                                   cursor="hand2", relief="flat")
+                if aqua:
+                    b = tk.Label(nav, **options_nav, takefocus=True, highlightthickness=1,
+                                 highlightbackground=NAVY, highlightcolor=WHITE)
+                    for sequence in ("<Button-1>", "<Return>", "<space>"):
+                        b.bind(sequence, activate)
+                else:
+                    b = tk.Button(nav, **options_nav, command=activate, highlightthickness=0,
+                                  activebackground=NAV2, activeforeground=WHITE)
                 b.pack(fill="x", pady=1)
                 b.bind("<Enter>", lambda e: e.widget.configure(bg=NAV2))
                 b.bind("<Leave>", lambda e, key=key: e.widget.configure(

@@ -1,0 +1,4 @@
+condition,run,bytes,start_s,end_s,verified_mib_s,result
+loopback+file,1,10485760,5.000120,5.394859,25.3332,verified
+loopback+file,2,10485760,5.000418,5.579667,17.2637,verified
+loopback+file,3,10485760,5.000473,5.564297,17.7360,verified

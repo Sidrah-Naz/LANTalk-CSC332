@@ -89,6 +89,21 @@ def pretty_bytes(n):
     return f"{n / 1024 ** 2:.2f} MiB"
 
 
+def performance_rows(path):
+    """Read measured CSV fields; keep feedback and load conditions distinct."""
+    with Path(path).open(encoding="utf-8", newline="") as h:
+        for r in csv.DictReader(h):
+            kind = r.get("kind", "")
+            condition = r.get("condition") or (
+                r.get("clients", "") + " clients" if kind == "chat"
+                else {"typing": "Typing feedback", "read": "Read feedback"}.get(kind, "")
+            )
+            mean = r.get("mean_ms") or r.get("latency_mean_ms")
+            p95 = r.get("p95_ms") or r.get("latency_p95_ms")
+            if condition and mean and p95:
+                yield condition, r.get("run", ""), float(mean), float(p95), r.get("failed", "")
+
+
 def _open_path(path):
     """Open a user-selected safe file or its parent, never execute attachments."""
     path = Path(path).resolve()
@@ -924,6 +939,8 @@ class WorkspaceUI:
         p = self.page_title("Performance insights", "Read the team's actual saved measurements, and keep different environments and revisions separate.")
         c = panel(p, "Results and graphs", "Choose saved CSV files. No live performance values are fabricated.")
         results = [
+            ("Integrated build · cloud load and GUI feedback", ROOT/"experiments/final-integrated-20270101/loopback/summary.csv"),
+            ("Integrated build · unshaped file contention", ROOT/"experiments/final-integrated-20270101/contention/summary.csv"),
             ("Earlier build · cloud loopback", ROOT/"experiments/cloud/summary.csv"),
             ("Cloud simulation · routed conditions", ROOT/"lab/results/simulated/trials/summary.csv"),
         ]
@@ -944,18 +961,12 @@ class WorkspaceUI:
             nonlocal data
             if choice.current() < 0: return
             name, path = results[choice.current()]
-            provenance.configure(text=f"{name} · {path.name} · read-only historical/final artifact")
+            provenance.configure(text=f"{name} · {path.name} · read-only historical/final artifact", fg=AMBER)
             tree.delete(*tree.get_children()); data = []
             try:
-                with path.open(encoding="utf-8", newline="") as h:
-                    for r in csv.DictReader(h):
-                        condition = r.get("condition") or (r.get("clients", "") + " clients" if r.get("kind")=="chat" else "")
-                        if not condition: continue
-                        mean = r.get("mean_ms") or r.get("latency_mean_ms")
-                        p95 = r.get("p95_ms") or r.get("latency_p95_ms")
-                        if not mean or not p95: continue
-                        tree.insert("", "end", values=(condition, r.get("run",""), f"{float(mean):.2f}", f"{float(p95):.2f}",r.get("failed","")))
-                        data.append((condition, float(mean), float(p95)))
+                for condition, run, mean, p95, failed in performance_rows(path):
+                    tree.insert("", "end", values=(condition, run, f"{mean:.2f}", f"{p95:.2f}", failed))
+                    data.append((condition, mean, p95))
                 chart()
             except (OSError, ValueError) as exc:
                 provenance.configure(text=f"Cannot read selected result: {exc}", fg=RED)

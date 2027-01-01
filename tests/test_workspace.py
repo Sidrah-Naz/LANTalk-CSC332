@@ -9,7 +9,7 @@ import tkinter as tk
 import pytest
 from PIL import Image, ImageDraw
 from client.gui import Desktop
-from client.workspace import invitation_name, normalized_avatar, write_history
+from client.workspace import invitation_name, normalized_avatar, performance_rows, write_history
 from shared.avatar import encode_avatar
 from test_server import PASSWORD, clients, config, live
 
@@ -28,6 +28,18 @@ def test_local_exports_and_avatar_normalization(tmp_path):
     assert invitation_name("[LANTalk group invitation: project_team]") == "project_team"
     assert invitation_name("[LANTalk group invitation: bad group]") is None
 
+
+
+def test_integrated_saved_performance_rows():
+    base = Path(__file__).resolve().parents[1] / "experiments" / "final-integrated-20270101"
+    rows = list(performance_rows(base / "loopback" / "summary.csv"))
+    assert len(rows) == 15
+    assert {r[0] for r in rows} == {"2 clients", "10 clients", "20 clients", "Typing feedback", "Read feedback"}
+    assert all(r[2] >= 0 and r[3] >= 0 for r in rows)
+    contention = list(performance_rows(base / "contention" / "summary.csv"))
+    assert len(contention) == 6
+    assert {r[0] for r in contention} == {"loopback", "loopback+file"}
+    assert all(r[4] == "0" for r in contention)
 
 @pytest.mark.skipif(sys.platform.startswith("linux") and not os.getenv("DISPLAY"),
                     reason="Tk requires a display")

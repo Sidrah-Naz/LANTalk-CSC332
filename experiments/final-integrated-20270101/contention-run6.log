@@ -1,0 +1,14 @@
+Retained loopback 1
+Retained loopback+file 1
+Retained loopback 2
+Retained loopback+file 2
+Retained loopback 3
+2027-01-01T11:00:52.813766+00:00 loopback+file repeat 3
+INFO Login accepted, active=1
+INFO Login accepted, active=2
+Verified contention.bin 10485760 bytes
+INFO Session closed, active=1
+  file: verified, 17.736 MiB/s
+  chat: 400 sent, 0 failed, mean delay 3.0 ms
+INFO Session closed, active=0
+INFO Server stopped

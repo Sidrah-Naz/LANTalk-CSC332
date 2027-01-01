@@ -1,0 +1,9 @@
+Retained loopback 1
+Retained loopback+file 1
+2027-01-01T10:58:39.567564+00:00 loopback repeat 2
+INFO Login accepted, active=1
+INFO Login accepted, active=2
+  chat: 400 sent, 0 failed, mean delay 2.7 ms
+INFO Session closed, active=1
+INFO Session closed, active=0
+INFO Server stopped

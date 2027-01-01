@@ -1,0 +1,7 @@
+condition,run,planned,failed,mean_ms,p95_ms,during_file_mean_ms,during_file_p95_ms,file_mib_s,file_result
+loopback,1,400,0,2.2,4.44,,,,
+loopback,2,400,0,2.73,5.1,,,,
+loopback,3,400,0,2.38,4.07,,,,
+loopback+file,1,400,0,3.04,5.71,25.06,26.39,25.3332,verified
+loopback+file,2,400,0,3.14,4.65,52.87,148.13,17.2637,verified
+loopback+file,3,400,0,3.04,4.78,28.0,36.33,17.7360,verified

@@ -1,0 +1,71 @@
+Retained completed run 2 1
+Retained completed run 2 2
+Retained completed run 2 3
+Retained completed run 10 1
+2027-01-01T10:48:02.481571+00:00 10 2
+INFO Login accepted, active=1
+INFO Login accepted, active=2
+INFO Login accepted, active=3
+INFO Login accepted, active=4
+INFO Login accepted, active=5
+INFO Login accepted, active=6
+INFO Login accepted, active=7
+INFO Login accepted, active=8
+INFO Login accepted, active=9
+INFO Login accepted, active=10
+INFO Session closed, active=9
+INFO Session closed, active=8
+INFO Session closed, active=7
+INFO Session closed, active=6
+INFO Session closed, active=5
+INFO Session closed, active=4
+INFO Session closed, active=3
+INFO Session closed, active=2
+INFO Session closed, active=1
+INFO Session closed, active=0
+INFO Server stopped
+completed 1200 failed 0
+2027-01-01T10:49:06.186561+00:00 10 3
+INFO Login accepted, active=1
+INFO Login accepted, active=2
+INFO Login accepted, active=3
+INFO Login accepted, active=4
+INFO Login accepted, active=5
+INFO Login accepted, active=6
+INFO Login accepted, active=7
+INFO Login accepted, active=8
+INFO Login accepted, active=9
+INFO Login accepted, active=10
+INFO Session closed, active=9
+INFO Session closed, active=8
+INFO Session closed, active=7
+INFO Session closed, active=6
+INFO Session closed, active=5
+INFO Session closed, active=4
+INFO Session closed, active=3
+INFO Session closed, active=2
+INFO Session closed, active=1
+INFO Session closed, active=0
+INFO Server stopped
+completed 1200 failed 0
+2027-01-01T10:50:09.785991+00:00 20 1
+INFO Login accepted, active=1
+INFO Login accepted, active=2
+INFO Login accepted, active=3
+INFO Login accepted, active=4
+INFO Login accepted, active=5
+INFO Login accepted, active=6
+INFO Login accepted, active=7
+INFO Login accepted, active=8
+INFO Login accepted, active=9
+INFO Login accepted, active=10
+INFO Login accepted, active=11
+INFO Login accepted, active=12
+INFO Login accepted, active=13
+INFO Login accepted, active=14
+INFO Login accepted, active=15
+INFO Login accepted, active=16
+INFO Login accepted, active=17
+INFO Login accepted, active=18
+INFO Login accepted, active=19
+INFO Login accepted, active=20

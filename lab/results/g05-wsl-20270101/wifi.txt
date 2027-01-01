@@ -1,0 +1,4 @@
+2027-01-01T16:54:56.4805409+05:00
+Get-NetAdapter Wi-Fi rates in bit/s
+Tx 130000000
+Rx 130000000

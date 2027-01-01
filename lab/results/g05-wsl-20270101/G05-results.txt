@@ -1,0 +1,17 @@
+G05 | Routed LANTalk trials | 1 January 2027, 11:27 to 11:40 UTC
+Revision 55c30eaa81e24f31e9fc48d3092bd8e781ab5415, G=5. Ubuntu 26.04.1 in WSL2. Six virtual hosts on one laptop.
+18 complete runs, 400 scheduled messages per run, 128 bytes each at 10/s. All 7200 delivered. Delay runs from scheduled send to delivery receipt on the sender clock.
+
+Condition     Mean ms    Mean of run p95s (ms)
+cap5           585.49    2868.53
+cap5+file     1280.33    4154.16
+loss0            4.61       6.36
+loss5           25.12     146.39
+loss10         100.78     461.49
+delay50        117.34     146.70
+
+The 5 Mbit/s chat-only means varied widely (12.75, 1739.47 and 4.25 ms). Run 2 is retained. Do not infer a stable slowdown factor from the averages.
+The router logged 77 packet drops across both capped conditions combined. The 0%, 5%, 10% loss and 50 ms delay conditions logged 0, 181, 361 and 0 drops respectively. Packet drops are distinct from application delivery failures.
+The receiver confirmed size and SHA-256 for all three random 10 MiB files. The test saved verification outcomes, not digest strings or original random bytes.
+Virtual TCP throughput toward/from server in Mbit/s was 1866.32/2317.99 through R1 and 2369.14/2354.19 on LAN-A.
+Windows Wi-Fi later reported negotiated Tx and Rx rates of 130 Mbit/s each at 16:54:56 UTC+05. These PHY rates are separate from WSL TCP throughput and the configured 5 Mbit/s cap.

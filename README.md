@@ -4,6 +4,15 @@ Python socket chat for a private LAN. Two Tk clients can exchange private and gr
 
 [Architecture](docs/ARCHITECTURE.md) · [Protocol](docs/protocol.md) · [Discovery, contacts and files](docs/LAN_FEATURES.md) · [Requirements and evidence](docs/REQUIREMENTS_MATRIX.md) · [Teammate handover](docs/TEAMMATE_HANDOVER.md) · [Experiments](experiments/README.md)
 
+## Final demonstration and evidence
+
+- [Narrated backup demo (4:55)](docs/demo/LANTalk_G05_Submission_Demo_4m55s.mp4)
+- [Actual application screenshots](docs/evidence/final-demo/)
+- [Integrated load and feedback experiments](experiments/final-integrated-20270101/README.md)
+- [G05 virtual routed measurements](lab/results/g05-wsl-20270101/README.md) and [two-device Wi-Fi results](lab/results/physical-direct-20270101/README.md)
+
+The two physical laptops were on one Wi-Fi subnet; G05 routing was tested separately in WSL2. The original private packet captures accompany the instructor submission, not this public repository.
+
 ## Academic information
 
 | Field | Details |

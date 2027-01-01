@@ -1,1 +1,3 @@
 out/
+# Retain group-change working backups locally; they may contain test credentials.
+out.old-*/

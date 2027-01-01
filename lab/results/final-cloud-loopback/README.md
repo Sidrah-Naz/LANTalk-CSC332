@@ -1,0 +1,10 @@
+# Fresh network operation evidence — exact integrated build
+
+**Source revision:** `ae233b72c2124125f674d27c66c092862b58b36a` (detached clone of the local combined application commit). **Environment:** OpenAI cloud Linux 6.18.64 x86-64 / Python 3.12.16, one host, loopback 127.0.0.1 with two scripted clients and actual TLS and UDP sockets. **Date:** 2027-01-01 UTC.
+
+- `loopback.txt`: genuine server start, UDP discovery matched actual bound endpoint, actual TCP endpoint/TLS cipher, rejection of deliberately mismatched certificate identity, two chat deliveries, verified file transfer, one PING/PONG observation, clean shutdown.
+- `sender.txt`, `receiver.txt`, `server.txt`: original operation outputs from the same run.
+- `run_loopback.py`: reproducible script; from exact checkout, run `PYTHONPATH="$PWD" python /path/run_loopback.py /absolute/output-folder`. Generates an ephemeral certificate, account passwords, test database in a temporary folder. None are included here.
+- [prepare_direct_pair.py](../../prepare_direct_pair.py) and [PHYSICAL_CAPTURE_CHECKLIST.md](../../../docs/PHYSICAL_CAPTURE_CHECKLIST.md): practical local two-device preparation and evidence checklist. The helper issues a certificate with actual-IP subject alternative name; only public CA/client config should be copied to second laptop.
+
+**No fresh `.pcap`/`.pcapng` generated.** Host netlink operations (`ip -br addr`, `ip link set lo up`) and AF_PACKET raw sockets were rejected with EPERM, including an isolated unprivileged network namespace. Packet tools not installed. No fictitious packet headers or synthesized pcap were produced. QEMU package provisioning was investigated but intentionally stopped: physical laptops are available and the complete VM lab would take longer. Earlier repository captures are separate simulated evidence from earlier code; do not relabel them. R3/R4 physical topology, routed ARP/MAC/TTL changes, DHCP/NAT and R5 genuine packet captures remain outstanding until the actual local lab is run. The single PING RTT in the log is an observation, not a performance experiment or benchmark.

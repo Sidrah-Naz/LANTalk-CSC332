@@ -1,0 +1,2 @@
+Ready as lab_a - press Ctrl-C to stop
+Verified contention.bin 200000 bytes

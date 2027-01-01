@@ -44,3 +44,7 @@ Sidrah used OpenAI coding assistance for environment setup, implementation suppo
 ## Stage 8A check
 
 The Windows suite ran 102 tests. 101 passed and the Tk environment check failed to read ttk/scale.tcl. The file was present and that test passed in isolation. No skips. Both desktop tests passed in the full run. Check [feedback measurements](../experiments/README.md#stage-8a-desktop-feedback) separately from load results. The diagnostics show the connected peer and matched PING timing. No routing claim is inferred.
+
+## 2027-01-01 integrated desktop verification
+
+The redesigned desktop and bounded shared avatar application extension were tested on Linux/Tk against the real integrated TCP/TLS server: **160 tests passed, no skips** on source tree `3bb0c321e81fdea1219813d402a04d0343cfbabb`. [Actual screenshots and test output](evidence/final-cloud-loopback/README.md) show cloud loopback chat, group invitation/join, attachment transfer/integrity, profile photo sync, live session diagnostics and local history export. The original shutdown crash was reproduced and fixed; active file-transfer logout/close regressions pass. [Fresh loopback operation evidence](../lab/results/final-cloud-loopback/README.md) verifies discovery, certificate identity checks, message and file exchange, and PING/PONG. These are **not** physical Windows/Mac or routed-lab results. The two-device actual capture and routing evidence remain required; use the [physical checklist](PHYSICAL_CAPTURE_CHECKLIST.md).

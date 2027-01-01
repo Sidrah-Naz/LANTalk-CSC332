@@ -1,2 +1,4 @@
 pytest==8.4.2  # automated checks
 matplotlib==3.10.7  # experiment plots
+
+Pillow>=10.0  # local image previews and bounded profile avatars

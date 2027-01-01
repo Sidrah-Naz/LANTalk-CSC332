@@ -151,3 +151,54 @@ def test_destroyed_bubble_has_no_widget_reference_cycle():
             assert reference() is None
     finally:
         root.destroy()
+
+
+@pytest.mark.skipif(sys.platform.startswith("linux") and not os.getenv("DISPLAY"),
+                    reason="Tk requires a display")
+@pytest.mark.parametrize("leave", ["logout", "close"])
+def test_leave_during_active_file_transfer(live, tmp_path, leave):
+    """Closing or signing out during an actual GUI transfer cleans partial files."""
+    sender_name, receiver_name = f"sender_{leave}", f"receiver_{leave}"
+    with clients(live, sender_name, receiver_name):
+        pass
+    root = tk.Tk()
+    root.withdraw()
+    a, b = (Desktop(tk.Toplevel(root), dict(live, downloads=str(tmp_path / name)))
+            for name in (sender_name, receiver_name))
+    errors = []
+    root.report_callback_exception = lambda *args: errors.append(args)
+
+    def wait(check):
+        end = time.monotonic() + 15
+        while not check():
+            root.update()
+            assert not errors, errors
+            assert time.monotonic() < end, "timed out waiting for transfer"
+            time.sleep(.005)
+
+    try:
+        for app, name in ((a, sender_name), (b, receiver_name)):
+            app.name.insert(0, name)
+            app.password.insert(0, PASSWORD)
+            app.submit.invoke()
+        wait(lambda: a.user and b.user)
+        source = tmp_path / "active.bin"
+        source.write_bytes(os.urandom(30_000_000))
+        sent = a.session.transfers.offer(source, receiver_name)
+        wait(lambda: sent.id in b.file_rows)
+        receiver = b.session.transfers.items[sent.id]
+        buttons = b.file_rows[sent.id][3].winfo_children()
+        next(button for button in buttons if button["text"] == "Accept").invoke()
+        wait(lambda: 0 < receiver.done < receiver.size)
+        if leave == "logout":
+            b.auth()
+        else:
+            b.close()
+        # The worker owns only the session, file and plain Python queues.
+        wait(lambda: receiver.ended and sent.ended)
+        assert receiver.state == "failed"
+        assert not list((tmp_path / receiver_name).iterdir())
+    finally:
+        a.close()
+        b.close()
+        root.destroy()
